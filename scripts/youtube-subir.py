@@ -123,6 +123,18 @@ def poner_miniatura(video_id, meta, titulo, tok, tmp):
         urllib.request.urlopen(rq, timeout=60); print("Miniatura puesta en YouTube.", flush=True); return True
     except urllib.error.HTTPError as e: print("(YouTube no aceptó la miniatura:", e.code, e.read().decode(errors="ignore")[:160] + ")", flush=True); return False
     except Exception as e: print("(miniatura: fallo)", str(e)[:120], flush=True); return False
+def miniatura_jpg(video_id, jpg, tok):
+    """Pone como miniatura de YouTube exactamente la imagen indicada (la portada creada). Devuelve (ok, motivo)."""
+    try:
+        if not jpg or not os.path.isfile(jpg): return False, "no hay portada creada"
+        datos = open(jpg, "rb").read()
+        if len(datos) > 2_000_000: return False, "la portada pesa más de 2 MB"
+        rq = urllib.request.Request("https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=" + video_id, datos, {"Authorization": "Bearer " + tok, "Content-Type": "image/jpeg"}, method="POST")
+        urllib.request.urlopen(rq, timeout=90); return True, ""
+    except urllib.error.HTTPError as e:
+        t = e.read().decode(errors="ignore")
+        return False, ("YouTube pide verificar tu canal por teléfono para usar miniaturas personalizadas (youtube.com/verify)" if e.code == 403 else f"YouTube respondió {e.code}: {t[:120]}")
+    except Exception as e: return False, str(e)[:120]
 def a_video(ruta, meta=None):
     if ruta.lower().endswith((".mp4", ".mov", ".mkv", ".webm")): return ruta
     import tempfile

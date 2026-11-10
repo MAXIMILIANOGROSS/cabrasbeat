@@ -451,14 +451,16 @@ def trabajo_clip(j, p):
         upd(j, fase="video", pc=1, msg="Preparando el videoclip…")
         def prog(pc, m=""): upd(j, pc=int(pc), msg=m or j.get("msg"))
         r = vc.montar(audio, e["letra"], e, u, os.path.join(t5, "previa.mp4" if previa else f"clip-{fm_}.mp4"), t5, fm_, previa, llm=lambda pr, t: ollama_gen(pr, t), fallback=lambda t, pal, sm: pt.arte_generativo(t, pal, sm),
-                      progreso=prog, n_escenas=int(p.get("n_escenas") or 8), intro=(float(p["intro"]) if p.get("intro") not in (None, "") else None), desfase=float(p.get("desfase") or 0), dur_audio=e.get("duracion_seg"))
+                      progreso=prog, idioma=e.get("idioma") or "es", n_escenas=int(p.get("n_escenas") or 8), intro=(float(p["intro"]) if p.get("intro") not in (None, "") else None), desfase=float(p.get("desfase") or 0), dur_audio=e.get("duracion_seg"))
         d = lib_leer(); en = lib_ent(d, arch)
         if en is not None:
-            c = en.setdefault("clip", {}); c["universo"] = u; c.setdefault("videos", {}); c["mundo"] = r.get("mundo") or u.get("mundo", ""); c["v"] = int(time.time())
+            c = en.setdefault("clip", {}); c["universo"] = u; c.setdefault("videos", {}); c["mundo"] = r.get("mundo") or u.get("mundo", ""); c["v"] = int(time.time()); c["ajustes"] = {"formato": fm_, "n_escenas": int(p.get("n_escenas") or 8), "intro": p.get("intro"), "desfase": p.get("desfase") or 0}
             if previa: c["previa"] = os.path.join("videos", st, "previa.mp4")
             else: c["videos"][fm_] = os.path.join("videos", st, f"clip-{fm_}.mp4"); registrar_universo(u["firma"])
             lib_guardar(d)
-        upd(j, fase="listo", pc=100, ok=True, msg="Vista previa lista (24 s)." if previa else "¡Videoclip terminado! Lo tienes en la caja de la canción.")
+        nota = f" OJO: {r['fallos']} de {r['escenas']} escenas no se pudieron crear con IA (internet lento o servicio saturado) y se repitieron imágenes. Pulsa «Crear videoclip» otra vez y solo se reintentan esas." if r.get("fallos") else ""
+        ns = f" Letra sincronizada: {r.get('sync')}." if str(r.get("sync", "")).startswith("exacta") else f" OJO: letra con sincronía ESTIMADA ({r.get('aviso_sync') or 'sin reconocedor'}); ajusta con «Adelantar/retrasar»."
+        upd(j, fase="listo", pc=100, ok=True, msg=("Vista previa lista (24 s)." if previa else "¡Videoclip terminado! Lo tienes en la caja de la canción.") + ns + nota)
     except BaseException as ex: upd(j, fase="fallo", ok=False, msg=msg_error(ex))
     finally: ACTIVO["video"] = None
 def lib_ent(d, arch): return next((x for x in d if x.get("archivo") == arch), None)
@@ -483,8 +485,12 @@ def trabajo_youtube(j, archivo, publico, clip=None):
                 except OSError: pass
         real = (r.get("status") or {}).get("privacyStatus", "private"); url = f"https://studio.youtube.com/video/{r['id']}/edit"
         reg[h] = {"archivo": os.path.basename(ruta), "id": r["id"], "url": url, "fecha": time.strftime("%Y-%m-%d %H:%M"), "privacidad": real, "programado_para": ""}; y.guardar_seguro(y.REGISTRO, reg)
-        e["youtube"] = {"url": url, "estado": real}; d = [x for x in d if x.get("archivo") != e["archivo"]]; d.insert(0, e); lib_guardar(d)
-        upd(j, fase="listo", pc=100, ok=True, msg=("Publicada" if real == "public" else "Subida como PRIVADA (revísala y publícala en YouTube Studio)") + ": " + url, res=url)
+        mini_ok, mini_msg = False, "esta canción no tiene portada creada"
+        if e.get("portada_yt"):
+            upd(j, pc=96, msg="Poniendo la portada como miniatura del vídeo…"); mini_ok, mini_msg = y.miniatura_jpg(r["id"], os.path.join(SALIDA, e["portada_yt"]), tok)
+        e["youtube"] = {"url": url, "estado": real, "miniatura": bool(mini_ok)}; d = [x for x in d if x.get("archivo") != e["archivo"]]; d.insert(0, e); lib_guardar(d)
+        nota_m = " · Miniatura: tu portada ✔" if mini_ok else (f" · Miniatura NO puesta ({mini_msg})" if e.get("portada_yt") else " · Sin portada: YouTube usará un fotograma como miniatura")
+        upd(j, fase="listo", pc=100, ok=True, msg=("Publicada" if real == "public" else "Subida como PRIVADA (revísala y publícala en YouTube Studio)") + nota_m + ": " + url, res=url)
     except BaseException as ex: upd(j, fase="fallo", ok=False, msg=msg_error(ex))
     finally: ACTIVO["yt"] = None
 

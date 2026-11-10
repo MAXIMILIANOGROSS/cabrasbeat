@@ -91,6 +91,82 @@ def tiempos(letra, dur, intro=None, desfase=0.0):
         t0 += d
     return out
 
+
+# ── sincronía real: Whisper escucha la canción y se casa con la letra conocida ──
+def _norm(t):
+    import unicodedata
+    t = unicodedata.normalize("NFD", str(t).lower()); t = "".join(c for c in t if unicodedata.category(c) != "Mn"); return re.sub(r"[^a-z0-9]", "", t)
+def _tokens_linea(l): return [w for w in (_norm(x) for x in l.split()) if w]
+def _casar(lineas, pal, dur):
+    """Casa las palabras que se oyen con las frases de la letra (aunque haya errores) y devuelve ([{texto, ini, fin}], acierto)."""
+    import difflib
+    ly = []; idx_linea = []
+    for i, l in enumerate(lineas):
+        for tk in _tokens_linea(l): ly.append(tk); idx_linea.append(i)
+    if not ly: return None
+    sm = difflib.SequenceMatcher(None, ly, [p[0] for p in pal], autojunk=False); mapa = {}
+    for b in sm.get_matching_blocks():
+        for k in range(b.size): mapa[b.a + k] = b.b + k
+    acierto = len(mapa) / max(1, len(ly)); ini = [None] * len(lineas); fin_l = [None] * len(lineas); primero = {}; arranque = {}
+    for i, li in enumerate(idx_linea): arranque.setdefault(li, i)
+    for a_, b_ in sorted(mapa.items()):
+        li = idx_linea[a_]; pos = a_ - arranque[li]; t_ini = pal[b_][1] - pos * 0.32
+        if li not in primero: primero[li] = t_ini
+        fin_l[li] = max(fin_l[li] or 0, pal[b_][2])
+    for li, t in primero.items(): ini[li] = max(0.0, t)
+    conocidos = [i for i, v in enumerate(ini) if v is not None]
+    if not conocidos: return None
+    w = [silabas(x) + 1.5 for x in lineas]
+    for i in range(len(lineas)):   # frases sin coincidencias: se reparten entre las conocidas según sus sílabas
+        if ini[i] is not None: continue
+        a_ = max([c for c in conocidos if c < i], default=None); b_ = min([c for c in conocidos if c > i], default=None)
+        if a_ is not None and b_ is not None: ini[i] = ini[a_] + (ini[b_] - ini[a_]) * sum(w[a_:i]) / sum(w[a_:b_])
+        elif a_ is not None: ini[i] = ini[a_] + sum(w[a_:i]) * 0.38
+        else: ini[i] = max(0.0, ini[b_] - sum(w[i:b_]) * 0.38)
+    for i in range(1, len(ini)): ini[i] = max(ini[i], ini[i - 1] + 0.6)
+    tl = []
+    for i, l in enumerate(lineas):
+        nxt = ini[i + 1] if i + 1 < len(ini) else None; est = ini[i] + max(2.4, silabas(l) * 0.32 + 1.0); tope = (nxt - 0.08) if nxt else dur - 0.5; fin = min(tope, est)
+        if fin_l[i]: fin = max(fin, min(fin_l[i] + 0.35, tope))
+        tl.append({"texto": l, "ini": round(max(0.0, ini[i] - 0.12), 2), "fin": round(max(fin, ini[i] + 1.2), 2)})
+    return tl, acierto
+def alinear(audio, letra, idioma, cache, dur, prog=None, modelo="small"):
+    """Devuelve ([{texto, ini, fin}], acierto 0-1) escuchando el audio, o (None, motivo) si no se puede."""
+    lineas = [t for k, t in frases(letra) if k == "l"]
+    if not lineas: return None, "sin letra"
+    clave = hashlib.md5((str(os.path.getsize(audio)) + str(int(os.path.getmtime(audio))) + letra + modelo).encode()).hexdigest()
+    try:
+        c = json.load(open(cache))
+        if c.get("clave") == clave: return c["tl"], c["acierto"]
+    except Exception: pass
+    try: from faster_whisper import WhisperModel
+    except Exception as ex: return None, "falta el reconocedor de voz (faster-whisper)"
+    try:
+        wav = os.path.join(os.path.dirname(cache), "voz16k.wav"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", audio, "-ac", "1", "-ar", "16000", wav], check=True)
+        if prog: prog(3, "Escuchando la canción para sincronizar la letra (la primera vez descarga el modelo de voz, unos 500 MB)…")
+        m = WhisperModel(modelo, device="cpu", compute_type="int8"); lang = {"es": "es", "en": "en", "it": "it", "de": "de", "pt": "pt", "fr": "fr"}.get(idioma)
+        def oir(prompt):
+            segs, _ = m.transcribe(wav, language=lang, word_timestamps=True, initial_prompt=prompt, condition_on_previous_text=False, beam_size=5, vad_filter=False, temperature=0.0); out = []
+            for sg in segs:
+                if prog and dur: prog(3 + int(2 * min(1, sg.end / dur)), f"Escuchando la canción… {int(sg.end)} s de {int(dur)} s")
+                for w in (sg.words or []):
+                    n = _norm(w.word)
+                    if n: out.append((n, float(w.start), float(w.end)))
+            return out
+        mejor = (None, 0.0)
+        for prompt in (None, " ".join(lineas)[:380]):   # primero sin pista (tiempos más exactos); con la letra de pista solo si no se entiende
+            pal = oir(prompt)
+            if len(pal) >= 4:
+                r_ = _casar(lineas, pal, dur)
+                if r_ and r_[1] > mejor[1]: mejor = r_
+            if mejor[1] >= 0.55: break
+    except Exception as ex: return None, "no pude escuchar la canción: " + str(ex)[:100]
+    if mejor[0] is None: return None, "no se entendió casi nada de la voz o la letra no coincide"
+    tl, acierto = mejor
+    try: json.dump({"clave": clave, "tl": tl, "acierto": acierto}, open(cache, "w"))
+    except Exception: pass
+    return tl, acierto
+
 # ── dibujo de las frases ──
 def _color(st, pal, nombre):
     return {"blanco": (246, 244, 238), "acento": hex_rgb(desplazar(pal[1], 0, 0.18)), "claro": hex_rgb(pal[2]), "dorado": (233, 196, 106)}.get(nombre, (246, 244, 238))
@@ -106,12 +182,13 @@ def _ajustar(draw, texto, kf, tam0, ancho, esp):
         if cur: lineas.append(cur)
         if len(lineas) <= 3: return f, lineas, tam
     return f, lineas, tam
-def render_frase(texto, uni, W, H, tam_base=None):
+def render_frase(texto, uni, W, H, tam_base=None, ancla=None):
     """Devuelve (imagen RGBA de una franja con la frase ya estilizada, y su alto)."""
     st = ESTILOS_LETRA[uni["estilo_letra"]]; pal = uni["paleta"]; banda_h = int(H * 0.36); im = Image.new("RGBA", (W, banda_h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     t = texto.upper() if st["mayus"] else texto; tam0 = (tam_base or H * 0.062) * st["tam"]; esp = st["esp"]
     f, lineas, tam = _ajustar(d, t, uni["fuente"], tam0, W * (0.84 if W > H else 0.88), esp); col = _color(st, pal, st["color"])
-    alto_l = int(tam * 1.18); total = alto_l * len(lineas); y0 = (banda_h - total) // 2
+    alto_l = int(tam * 1.18); total = alto_l * len(lineas); ancla = ancla or uni.get("pos", "centro"); mg = int(H * 0.035)
+    y0 = {"abajo": banda_h - total - mg, "izquierda": banda_h - total - mg, "arriba": mg}.get(ancla, (banda_h - total) // 2); y0 = max(0, y0)
     capa_brillo = Image.new("RGBA", im.size, (0, 0, 0, 0)); db = ImageDraw.Draw(capa_brillo); capa_sombra = Image.new("RGBA", im.size, (0, 0, 0, 0)); ds = ImageDraw.Draw(capa_sombra)
     def x_de(l):
         w = d.textlength(l, font=f) + esp * max(0, len(l) - 1)
@@ -192,14 +269,21 @@ def segmento(img, mov, dur, W, H, salida):
          "pan_izq": f"z='1.18':x='(iw-iw/zoom)*(1-on/{n})':y='ih/2-(ih/zoom/2)'", "pan_der": f"z='1.18':x='(iw-iw/zoom)*on/{n}':y='ih/2-(ih/zoom/2)'"}[mov]
     vf = f"scale={w2}:{h2}:force_original_aspect_ratio=increase,crop={w2}:{h2},zoompan={z}:d={n}:s={S}:fps={FPS},format=yuv420p"
     _run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", img, "-vf", vf, "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", salida])
-def montar(audio, letra, e, uni, salida, trabajo, formato="h", previa=False, llm=None, fallback=None, progreso=None, n_escenas=8, intro=None, desfase=0.0, reusar=True, dur_audio=None):
+def montar(audio, letra, e, uni, salida, trabajo, formato="h", previa=False, llm=None, fallback=None, progreso=None, idioma="es", n_escenas=8, intro=None, desfase=0.0, reusar=True, dur_audio=None):
     """Crea el videoclip. trabajo = carpeta de trabajo de esta canción (guarda las escenas para no repetirlas)."""
     prog = progreso or (lambda p, m="": None); os.makedirs(trabajo, exist_ok=True); esc_dir = os.path.join(trabajo, "escenas"); os.makedirs(esc_dir, exist_ok=True)
     W, H = (1920, 1080) if formato == "h" else (1080, 1920)
     if previa: W, H = W // 2, H // 2
     dur = dur_audio or float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio], capture_output=True, text=True).stdout.strip() or 0)
     if dur < 5: raise RuntimeError("No pude leer la duración del audio.")
-    tl = tiempos(letra, dur, intro, desfase); t0 = 0.0; T = dur
+    sync = "estimada"; tl = None; aviso = ""
+    if letra.strip() and "[instrumental]" not in letra.lower():
+        tl, ac = alinear(audio, letra, idioma, os.path.join(trabajo, "alineacion.json"), dur, prog)
+        if tl is None: aviso = str(ac)
+        elif ac < 0.25: aviso = f"la voz se entendió poco (acierto {int(ac * 100)} %)"; tl = None
+        else: sync = f"exacta ({int(ac * 100)} % de acierto)"; tl = [dict(x, ini=round(x["ini"] + desfase, 2), fin=round(x["fin"] + desfase, 2)) for x in tl]
+    if tl is None: tl = tiempos(letra, dur, intro, desfase)
+    t0 = 0.0; T = dur
     if previa and tl: t0 = max(0.0, tl[0]["ini"] - 2.5); T = min(24.0, dur - t0)
     tl = [dict(x, ini=round(x["ini"] - t0, 2), fin=round(x["fin"] - t0, 2)) for x in tl if x["fin"] > t0 and x["ini"] < t0 + T]
     for x in tl: x["ini"] = max(0.0, x["ini"]); x["fin"] = min(T - 0.2, x["fin"])
@@ -215,17 +299,27 @@ def montar(audio, letra, e, uni, salida, trabajo, formato="h", previa=False, llm
             if f.endswith(".jpg"): os.remove(os.path.join(esc_dir, f))
         json.dump(pr, open(metaf, "w"), ensure_ascii=False)
     if not uni.get("mundo"): uni["mundo"] = pr.get("mundo") or ""
-    imgs = []
+    imgs = []; buenas = []; fallos = 0; tmp = os.path.join(trabajo, "tmp"); shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
     for i in range(n):
-        p = os.path.join(esc_dir, f"{(i if not previa else i):02d}-{'h' if W >= H else 'v'}.jpg")
-        if not os.path.isfile(p):
-            prog(4 + int(30 * i / n), f"Creando la escena {i + 1} de {n} con IA…"); im = imagen_escena(f"{pr['escenas'][i % len(pr['escenas'])]}, {pr.get('estetica', '')}, cinematic lighting, film still, highly detailed", uni["semilla"] % 100000 + i * 13, W, H)
-            if im is None and fallback is not None: im = fallback(e.get("titulo", ""), tuple(uni["paleta"]), uni["semilla"] + i)
-            if im is None: im = Image.new("RGB", (W, H), hex_rgb(uni["paleta"][0]))
-            ajustar_cover(im.convert("RGB"), W, H).save(p, quality=92)
-        imgs.append(p)
+        p = os.path.join(esc_dir, f"{i:02d}-{'h' if W >= H else 'v'}.jpg")
+        if os.path.isfile(p): imgs.append(p); buenas.append(p); continue
+        prog(4 + int(30 * i / n), f"Creando la escena {i + 1} de {n} con IA…"); im = None; base_p = f"{pr['escenas'][i % len(pr['escenas'])]}, {pr.get('estetica', '')}, cinematic lighting, film still, highly detailed"
+        for intento in range(4):
+            im = imagen_escena(base_p if intento < 2 else pr['escenas'][i % len(pr['escenas'])], uni["semilla"] % 100000 + i * 13 + intento * 101, W, H, timeout=120)
+            if im is not None: break
+            prog(4 + int(30 * i / n), f"La escena {i + 1} tarda: reintento {intento + 2} de 4…"); time.sleep(4 + intento * 5)
+        if im is not None: ajustar_cover(im.convert("RGB"), W, H).save(p, quality=92); imgs.append(p); buenas.append(p); continue
+        fallos += 1; q = os.path.join(tmp, f"rel{i}.jpg")   # relleno: NO se guarda en la caché, así la próxima vez se reintenta con IA
+        if buenas:
+            o = Image.open(random.Random(i).choice(buenas)).convert("RGB"); r = random.Random(uni["semilla"] + i); z = r.uniform(0.62, 0.8); w2, h2 = int(o.width * z), int(o.height * z)
+            x = r.randint(0, o.width - w2); y = r.randint(0, o.height - h2); o = o.crop((x, y, x + w2, y + h2)).resize((W, H), Image.LANCZOS)
+            if r.random() < 0.5: o = o.transpose(Image.FLIP_LEFT_RIGHT)
+            o.save(q, quality=92)
+        else:
+            g = fallback(e.get("titulo", ""), tuple(uni["paleta"]), uni["semilla"] + i) if fallback is not None else None
+            ajustar_cover((g or Image.new("RGB", (W, H), hex_rgb(uni["paleta"][0]))).convert("RGB"), W, H).save(q, quality=92)
+        imgs.append(q)
     # 2) fondo en movimiento
-    tmp = os.path.join(trabajo, "tmp"); shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
     segs = []
     for i, p in enumerate(imgs):
         prog(36 + int(14 * i / n), f"Moviendo la cámara en la escena {i + 1} de {n}…"); s = os.path.join(tmp, f"s{i}.mp4"); segmento(p, uni["movs"][i % len(uni["movs"])], d, W, H, s); segs.append(s)
@@ -271,7 +365,7 @@ def montar(audio, letra, e, uni, salida, trabajo, formato="h", previa=False, llm
     prog(55, "Montando el vídeo final…"); os.makedirs(os.path.dirname(salida), exist_ok=True); tmp_sal = salida + ".parte.mp4"
     _run(cmd + ["-filter_complex", sc, "-map", "[vf]", "-map", "[af]", "-t", str(T), "-c:v", "libx264", "-preset", "veryfast" if not previa else "ultrafast", "-crf", "21" if not previa else "26", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp_sal], progreso=lambda p: prog(p, "Montando el vídeo final…"), total=T, base=55, ancho=44)
-    os.replace(tmp_sal, salida); shutil.rmtree(tmp, ignore_errors=True); prog(100, "Videoclip listo."); return {"mundo": pr.get("mundo", ""), "tiempos": tl, "duracion": round(T, 1)}
+    os.replace(tmp_sal, salida); shutil.rmtree(tmp, ignore_errors=True); prog(100, "Videoclip listo."); return {"mundo": pr.get("mundo", ""), "tiempos": tl, "duracion": round(T, 1), "fallos": fallos, "escenas": n, "sync": sync, "aviso_sync": aviso}
 
 def muestra(e, uni, salida, fondo=None, W=960, H=540, frase=None):
     """Imagen rápida: cómo se vería una frase de la letra con este universo (sin ffmpeg)."""
