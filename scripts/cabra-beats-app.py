@@ -2,7 +2,7 @@
 """CABRA BEATS PERSONAL · programa propio para crear música en tu Mac, sin la web, sin Vercel y sin abrir direcciones.
 Motor de música (ACE-Step) + letras con IA local (Ollama) + biblioteca + subida a YouTube desde el Mac. Se abre en su propia ventana.
 Uso: python3 scripts/cabra-beats-app.py   ·   Parar: python3 scripts/cabra-beats-app.py --parar"""
-import hashlib, os, sys, json, time, threading, random, re, shutil, subprocess, importlib.util, secrets, socket
+import glob, hashlib, os, sys, json, time, threading, random, re, shutil, subprocess, importlib.util, secrets, socket
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import urllib.request as ur
@@ -13,7 +13,7 @@ def _cargar(nombre, fichero):
     spec = importlib.util.spec_from_file_location(nombre, os.path.join(AQUI, fichero)); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 cl = _cargar("cl", "cancion-local.py")     # modo local: quita las claves de la web del entorno
 fm = _cargar("fm", "fabrica-musica.py")    # motor de música (ACE-Step)
-pt = _cargar("pt", "portada-local.py")
+pt = _cargar("pt", "portada-local.py"); vc = _cargar("vc", "video-clip.py")
 RVC = os.environ.get("RVC_DIR") or "/Volumes/T5 EVO/IslandCrewAI/herramientas/RVC-WebUI-MacOS"
 VOZ_PY = os.path.join(RVC, ".venv", "bin", "python"); VOZ_SCRIPT = os.path.join(AQUI, "voz-clonada.py")
 def voz_estado():
@@ -98,7 +98,7 @@ def huella_sha(ruta):
     with open(ruta, "rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
     return h.hexdigest()
-JOBS = {}; JLOCK = threading.Lock(); ACTIVO = {"crear": None, "yt": None, "portada": None, "voz": None}
+JOBS = {}; JLOCK = threading.Lock(); ACTIVO = {"video": None, "crear": None, "yt": None, "portada": None, "voz": None}
 def nuevo_job(tipo):
     jid = secrets.token_hex(4); JOBS[jid] = {"id": jid, "tipo": tipo, "fase": "preparando", "pc": 1, "msg": "Empezando…", "ok": None, "res": None}; return JOBS[jid]
 def upd(j, **k): j.update(k)
@@ -154,6 +154,27 @@ def letra_unica(titulo, estilo, idioma, tema, dur, upd_=None):
         if not letra_repetida(l): return l
         if upd_: upd_(i)
     raise RuntimeError("La IA me ha devuelto letras muy parecidas a otras que ya existen y por seguridad no las uso (YouTube no admite contenido repetido). Pulsa Crear otra vez o cambia el tema.")
+TIPOS_NEGOCIO = ["Restaurante", "Bar", "Cafetería", "Coffee shop con CBD", "Bar de copas", "Heladería", "Panadería", "Hotel o apartamentos", "Peluquería o barbería", "Gimnasio", "Taller", "Inmobiliaria", "Tienda", "Clínica o centro de estética", "Evento o festival", "Otro negocio"]
+def letra_jingle(p):
+    neg = (p.get("negocio") or "").strip(); tipo = p.get("tipo") or "negocio"; zona = (p.get("zona") or "").strip(); ofrece = (p.get("ofrece") or "").strip(); esl = (p.get("eslogan") or "").strip(); cta = (p.get("cta") or "").strip()
+    dur = int(p.get("duracion") or 15); idioma = p.get("idioma") or "es"; tono = p.get("tono") or "alegre y cercano"; lineas = {20: "4 a 5", 30: "6 a 8", 45: "10 a 12"}.get(dur, "6 a 8")
+    if not neg: raise RuntimeError("Escribe el nombre del negocio.")
+    permitido = " ".join([neg, zona, ofrece, esl, cta]).lower(); previas = [t for t, _ in letras_previas() if t][-8:]
+    for i in range(5):
+        pr = (f"Eres un creador de jingles publicitarios que venden. Escribe la letra de un jingle de {dur} segundos para «{neg}» ({tipo}{', en ' + zona if zona else ''}), en {IDIOMAS.get(idioma, idioma)}. Tono: {tono}.\n"
+              f"Lo que ofrece (usa SOLO esto, no inventes nada más): {ofrece or 'no me han dado detalles: habla solo del ambiente y del nombre, sin inventar productos'}.\n"
+              + (f"Eslogan a usar: «{esl}».\n" if esl else "Crea además un eslogan corto y memorable.\n")
+              + (f"Cierra con esta llamada a la acción: {cta}.\n" if cta else "")
+              + f"REGLAS: {lineas} líneas en total. Cada línea de 5 a 7 sílabas, con palabras sencillas y fáciles de pronunciar al cantar (nada de palabras largas ni trabalenguas), rimas en pareados (AABB) y un ritmo de tambor claro. Frase gancho de 3 a 5 palabras que se repite al menos dos veces (puede ser el eslogan). El nombre «{neg}» suena al menos 2 veces. Primera línea con gancho que suene a anuncio de radio. NO inventes precios, ofertas, descuentos, premios, números ni promesas: solo lo que te han dado. Sin nombres de artistas reales ni marcas ajenas. "
+              + ("Puedes usar jerga canaria y española natural (mi niño, chacho, guagua…) sin exagerar. " if idioma == "es" else "") + (f"Que no se parezca a estas ya creadas: {', '.join(previas)}. " if previas else "")
+              + "Etiquetas: [Verse] y [Chorus]. Devuelve SOLO la letra, sin comentarios.")
+        t = ollama_gen(pr, 0.9 + 0.03 * i).strip(); t = re.sub(r"^```\w*\n|```$", "", t).strip()
+        if "[" in t: t = t[t.index("["):]
+        if "[" not in t: t = "[Chorus]\n" + t
+        inventa = [x for x in re.findall(r"\d[\d.,]*|€|\$|%", t) if x.lower() not in permitido]
+        if len(t) < 25 or inventa or letra_repetida(t): continue
+        return t
+    raise RuntimeError("No logré una letra de jingle nueva y sin datos inventados. Pulsa otra vez o añade más detalles de lo que ofrece el negocio.")
 def es_borrador(t):
     t = (t or "").strip(); return bool(t) and "[" not in t and len(t.splitlines()) < 8
 def ia_titulo_de(idea, estilo, idioma):
@@ -211,6 +232,7 @@ def tags_combinados(ids):
     tg = [tags_base(i, i.lower()) for i in ids]
     return tg[0] if len(tg) == 1 else f"seamless fusion of {len(tg)} genres: " + " + ".join(f"({t})" for t in tg)
 def tags_base(estilo_in, estilo_id): return (CAT.get(estilo_id) or {}).get("tags") or ESTILOS.get(estilo_id, estilo_in)
+TIPOS_JSON = json.dumps(TIPOS_NEGOCIO, ensure_ascii=False)
 def grupos_estilos():
     g = {}
     for k, v in CAT.items(): g.setdefault(v["familia"], []).append([k, v["nombre"]])
@@ -219,7 +241,7 @@ def trabajo_crear(j, p):
     try:
         titulo = (p.get("titulo") or "").strip(); ids_est = lista_estilos(p); estilo_in = ids_est[0]; estilo_id = estilo_in.lower()
         _nom = " + ".join((CAT.get(i.lower()) or {}).get("nombre", i) for i in ids_est); _fam = (CAT.get(estilo_id) or {}).get("familia", "Pop")
-        idioma = p.get("idioma") or "es"; tema = p.get("tema") or ""; dur = min(240, max(20, int(p.get("duracion") or 120))); bpm = int(p.get("bpm") or 0); n = min(3, max(1, int(p.get("n") or 1))); inst = bool(p.get("instrumental"))
+        idioma = p.get("idioma") or "es"; tema = p.get("tema") or ""; es_jingle = p.get("formato") in ("jingle", "anuncio"); dur = min(240, max(20, int(p.get("duracion") or 120))); bpm = int(p.get("bpm") or 0); n = min(3, max(1, int(p.get("n") or 1))); inst = bool(p.get("instrumental"))
         letra = "[Instrumental]" if inst else (p.get("letra") or "").strip()
         if letra and not inst and es_borrador(letra):  # lo escrito es una idea/petición, no una letra: la IA compone la canción a partir de ella
             tema = (letra + " " + tema).strip(); letra = ""
@@ -230,7 +252,7 @@ def trabajo_crear(j, p):
         if letra_manual:
             rep = letra_repetida(letra)
             if rep: raise RuntimeError(f"Esa letra es igual o muy parecida a «{rep}», que ya creaste. No se permite repetir letras (YouTube puede sancionar el canal). Cambia la letra o deja la caja vacía para que la IA escriba una nueva.")
-            if n > 1: n = 1; upd(j, msg="Con una letra escrita por ti hago una sola versión (cada versión debe tener letra distinta).")
+            if n > 1 and not es_jingle: n = 1; upd(j, msg="Con una letra escrita por ti hago una sola versión (cada versión debe tener letra distinta).")
         if not letra: upd(j, fase="letra", pc=3, msg="Escribiendo la letra con IA…"); letra = letra_unica(titulo, _nom, idioma, tema, dur, lambda i: upd(j, msg=f"Letra demasiado parecida a otra existente; escribo una nueva (intento {i+2}/6)…")); j["letra"] = letra
         upd(j, fase="motor", pc=6, msg="Arrancando el motor de música (la primera vez puede tardar unos minutos)…")
         try: cl.asegurar_acestep()
@@ -252,8 +274,10 @@ def trabajo_crear(j, p):
             VOZ = {"hombre": "male vocals", "mujer": "female vocals", "duo": "male and female duet vocals", "coro": "choir, group vocals", "rap": "rap vocals, spoken flow", "susurro": "soft whispered vocals"}
             if not inst and p.get("voz") in VOZ: ex.append(VOZ[p["voz"]])
             if not inst and p.get("acento") and p["acento"] != "neutro": ex.append(p["acento"] + " accent")
-            pet = {"prompt": ". ".join(x for x in [tags_combinados(ids_est), (f"{bpm} BPM" if bpm else ""), ", ".join(ex), "instrumental, sin voz" if inst else "", "idioma " + IDIOMAS.get(idioma, idioma), tema] if x), "lyrics": letra, "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
-                   "meta": {"titulo": titulo if n == 1 else f"{titulo} (v{i+1})", "estilo": re.sub(r"[^a-z0-9-]+", "-", estilo_id)[:30] or "libre", "formato": "cancion", "idioma": idioma, "marca": ""}}
+            if es_jingle and not bpm: bpm = random.choice([100, 104, 108, 112, 118])
+            JPRE = "advertising jingle, catchy memorable hook, polished professional studio production, bright clear lead vocal, tight arrangement, strong rhythmic groove, major key, radio-ready" if es_jingle else ""
+            pet = {"prompt": ". ".join(x for x in [JPRE, tags_combinados(ids_est), (f"{bpm} BPM" if bpm else ""), ", ".join(ex), "instrumental, sin voz" if inst else "", "idioma " + IDIOMAS.get(idioma, idioma), tema] if x), "lyrics": letra, "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
+                   "meta": {"titulo": titulo if n == 1 else f"{titulo} (v{i+1})", "estilo": re.sub(r"[^a-z0-9-]+", "-", estilo_id)[:30] or "libre", "formato": (p.get("formato") if es_jingle else "cancion"), "idioma": idioma, "marca": ""}}
             if p.get("tono"): pet["key_scale"] = p["tono"]
             if p.get("compas"): pet["time_signature"] = p["compas"].split("/")[0]
             if bpm: pet["bpm"] = bpm
@@ -267,7 +291,7 @@ def trabajo_crear(j, p):
             datos = {"pieza": num, "numero": ico, "licencia": icl, "duracion_seg": dseg, "sha256": sha}
             try: open(ruta[:-4] + "-ficha.txt", "w", encoding="utf8").write(ficha_texto({"titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%d/%m/%Y %H:%M"), "letra": "", **datos}, completa=True))
             except OSError: pass
-            d = lib_leer(); d.insert(0, {"archivo": arch, "titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%Y-%m-%d %H:%M"), "letra": letra, "youtube": None, "familia": _fam, "estilos": ids_est, **datos, "ops": {k: p.get(k) for k in ("tono", "compas", "bpm", "voz", "acento", "animo", "instrumentos", "energia", "tema", "duracion") if p.get(k)}}); lib_guardar(d); hechas.append(arch)
+            d = lib_leer(); d.insert(0, {"archivo": arch, "titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%Y-%m-%d %H:%M"), "letra": letra, "youtube": None, "familia": _fam, "estilos": ids_est, **datos, **({"tipo": "jingle", "negocio": p.get("negocio")} if es_jingle else {}), "ops": {k: p.get(k) for k in ("tono", "compas", "bpm", "voz", "acento", "animo", "instrumentos", "energia", "tema", "duracion") if p.get(k)}}); lib_guardar(d); hechas.append(arch)
         upd(j, fase="listo", pc=100, ok=True, msg=f"Listo: {len(hechas)} canción(es) en tu biblioteca.", res=hechas)
     except BaseException as e: upd(j, fase="fallo", ok=False, msg=msg_error(e))
     finally: ACTIVO["crear"] = None
@@ -345,7 +369,58 @@ def descripcion_yt(e):
         sitio = 4900 - len(cabeza) - len(cola) - len("\n\n📝 LETRA COMPLETA\n") - 400  # margen para los créditos que añade YouTube
         letra = "\n\n📝 LETRA COMPLETA\n" + (lt if len(lt) <= sitio else lt[:max(sitio, 0)].rsplit("\n", 1)[0] + "\n…")
     return cabeza + letra + cola
-def trabajo_youtube(j, archivo, publico):
+UNIV_F = os.path.join(SALIDA, "universos-usados.json")
+def universos_usados():
+    try: return json.load(open(UNIV_F, encoding="utf8"))
+    except BaseException: return []
+def registrar_universo(firma):
+    try: d = universos_usados(); d.append(firma); json.dump(d[-500:], open(UNIV_F, "w", encoding="utf8"))
+    except BaseException: pass
+CLIPOPS = {"estilos": [[k, v["nombre"]] for k, v in vc.ESTILOS_LETRA.items()], "grades": [[k, v[0]] for k, v in vc.GRADES.items()], "fuentes": [[k, k.capitalize()] for k in vc.FUENTE if os.path.isfile(vc.FUENTE[k])],
+           "pos": [["abajo", "Abajo"], ["centro", "Centro"], ["arriba", "Arriba"], ["izquierda", "Abajo a la izquierda"]], "anim": [["fundido", "Fundido"], ["subida", "Sube"], ["bajada", "Baja"]]}
+def aplicar_universo(u, f):
+    f = {k: v for k, v in (f or {}).items() if v not in (None, "")}
+    if f.get("estilo_letra") in vc.ESTILOS_LETRA:
+        st = vc.ESTILOS_LETRA[f["estilo_letra"]]; u["estilo_letra"] = f["estilo_letra"]; u["estilo_nombre"] = st["nombre"]
+        if not f.get("fuente"): u["fuente"] = vc.fuente_ok(st["fuentes"][0]) if u["fuente"] not in st["fuentes"] else u["fuente"]
+        u["pos"] = st["pos"] if not f.get("pos") else u["pos"]; u["anim"] = st["anim"] if not f.get("anim") else u["anim"]
+    if f.get("fuente") in vc.FUENTE: u["fuente"] = vc.fuente_ok(f["fuente"])
+    if f.get("grade") in vc.GRADES: u["grade"] = f["grade"]; u["grade_nombre"] = vc.GRADES[f["grade"]][0]
+    if f.get("pos") in ("abajo", "centro", "arriba", "izquierda"): u["pos"] = f["pos"]
+    if f.get("anim") in ("fundido", "subida", "bajada"): u["anim"] = f["anim"]
+    if f.get("grano") is not None: u["grano"] = max(0, min(20, int(f["grano"])))
+    if f.get("barras") is not None: u["barras"] = bool(f["barras"])
+    return u
+def clip_universo(e, nuevo=False, forzar=None):
+    c = e.setdefault("clip", {}); u = c.get("universo")
+    if nuevo or not u:
+        u = vc.universo(e, universos_usados()); c["videos"] = c.get("videos") or {}
+        shutil.rmtree(os.path.join(SALIDA, "videos", os.path.splitext(e["archivo"])[0], "escenas"), ignore_errors=True)
+    u = aplicar_universo(dict(u), forzar); c["universo"] = u; return u
+def trabajo_clip(j, p):
+    try:
+        arch = os.path.basename(p.get("archivo") or ""); st = os.path.splitext(arch)[0]; d = lib_leer(); e = next((x for x in d if x.get("archivo") == arch), None)
+        if e is None: raise RuntimeError("No encuentro esa canción.")
+        audio = os.path.join(SALIDA, arch)
+        if not os.path.isfile(audio): raise RuntimeError("No encuentro el audio de la canción.")
+        if not (e.get("letra") or "").strip() or (e.get("letra") or "").strip().lower() == "[instrumental]": e = dict(e, letra="[Verse]\n" + (e.get("titulo") or "Música"))
+        fm_ = p.get("formato") if p.get("formato") in ("h", "v") else "h"; previa = bool(p.get("previa"))
+        u = clip_universo(lib_ent(d, arch) or e, bool(p.get("nuevo_universo")), p.get("forzar")); t5 = os.path.join(SALIDA, "videos", st)
+        upd(j, fase="video", pc=1, msg="Preparando el videoclip…")
+        def prog(pc, m=""): upd(j, pc=int(pc), msg=m or j.get("msg"))
+        r = vc.montar(audio, e["letra"], e, u, os.path.join(t5, "previa.mp4" if previa else f"clip-{fm_}.mp4"), t5, fm_, previa, llm=lambda pr, t: ollama_gen(pr, t), fallback=lambda t, pal, sm: pt.arte_generativo(t, pal, sm),
+                      progreso=prog, n_escenas=int(p.get("n_escenas") or 8), intro=(float(p["intro"]) if p.get("intro") not in (None, "") else None), desfase=float(p.get("desfase") or 0), dur_audio=e.get("duracion_seg"))
+        d = lib_leer(); en = lib_ent(d, arch)
+        if en is not None:
+            c = en.setdefault("clip", {}); c["universo"] = u; c.setdefault("videos", {}); c["mundo"] = r.get("mundo") or u.get("mundo", ""); c["v"] = int(time.time())
+            if previa: c["previa"] = os.path.join("videos", st, "previa.mp4")
+            else: c["videos"][fm_] = os.path.join("videos", st, f"clip-{fm_}.mp4"); registrar_universo(u["firma"])
+            lib_guardar(d)
+        upd(j, fase="listo", pc=100, ok=True, msg="Vista previa lista (24 s)." if previa else "¡Videoclip terminado! Lo tienes en la caja de la canción.")
+    except BaseException as ex: upd(j, fase="fallo", ok=False, msg=msg_error(ex))
+    finally: ACTIVO["video"] = None
+def lib_ent(d, arch): return next((x for x in d if x.get("archivo") == arch), None)
+def trabajo_youtube(j, archivo, publico, clip=None):
     try:
         y = yt(); ruta = os.path.join(SALIDA, os.path.basename(archivo))
         if not os.path.exists(ruta): raise RuntimeError("No encuentro ese archivo en tu biblioteca.")
@@ -355,7 +430,7 @@ def trabajo_youtube(j, archivo, publico):
         if h in reg: upd(j, fase="listo", pc=100, ok=True, msg="Ya estaba subida a YouTube (no se repite): " + reg[h]["url"], res=reg[h]["url"]); return
         upd(j, pc=8, msg="Comprobando el permiso de YouTube…")
         if y.estado_permiso() != "ok": raise RuntimeError("YouTube no está conectado en este Mac. Pulsa «Conectar YouTube» (en Estado del sistema) y acepta el permiso en el navegador.")
-        upd(j, fase="video", pc=20, msg="Creando el vídeo con portada…"); pp = os.path.join(SALIDA, e["portada_yt"]) if e.get("portada_yt") else ""; v = y.a_video(ruta, {"titulo": e.get("titulo"), "estilo": e.get("estilo"), "portada": pp if os.path.isfile(pp) else ""})
+        upd(j, fase="video", pc=20, msg="Creando el vídeo con portada…"); pp = os.path.join(SALIDA, e["portada_yt"]) if e.get("portada_yt") else ""; cp = os.path.join(SALIDA, ((e.get("clip") or {}).get("videos") or {}).get(clip or "", "x")); v = (cp if clip and os.path.isfile(cp) else None) or y.a_video(ruta, {"titulo": e.get("titulo"), "estilo": e.get("estilo"), "portada": pp if os.path.isfile(pp) else ""})
         try:
             upd(j, fase="subiendo", pc=55, msg="Subiendo a YouTube (puede tardar unos minutos)…"); tok = y.token_valido(False)
             tv = titulo_viral(e); upd(j, msg="Título para YouTube: " + tv)
@@ -434,7 +509,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._ok_host(): return self._json({"error": "no"}, 403)
         u = urlparse(self.path); q = parse_qs(u.query)
-        if u.path == "/": b = open(os.path.join(AQUI, "cabra-beats-app.html"), encoding="utf8").read().replace("__TOKEN__", TOKEN).replace("__ESTILOS__", json.dumps(grupos_estilos(), ensure_ascii=False), 1).replace("__IDIOMAS__", json.dumps(IDIOMAS, ensure_ascii=False), 1).replace("__ANIMOS__", json.dumps(ANIMOS), 1).replace("__INSTR__", json.dumps(INSTR), 1).replace("__TEMAS__", json.dumps(TEMAS, ensure_ascii=False), 1).encode(); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if u.path == "/": b = open(os.path.join(AQUI, "cabra-beats-app.html"), encoding="utf8").read().replace("__TOKEN__", TOKEN).replace("__TIPOS__", TIPOS_JSON).replace("__CLIPOPS__", json.dumps(CLIPOPS, ensure_ascii=False)).replace("__ESTILOS__", json.dumps(grupos_estilos(), ensure_ascii=False), 1).replace("__IDIOMAS__", json.dumps(IDIOMAS, ensure_ascii=False), 1).replace("__ANIMOS__", json.dumps(ANIMOS), 1).replace("__INSTR__", json.dumps(INSTR), 1).replace("__TEMAS__", json.dumps(TEMAS, ensure_ascii=False), 1).encode(); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
         if u.path == "/logo.png":
             p = os.path.join(AQUI, "cabra-beats-logo.png")
             if not os.path.exists(p): p = os.path.join(RAIZ, "public", "images", "icon-512.png")
@@ -444,6 +519,10 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/audio":
             f = os.path.basename((q.get("f") or [""])[0]); p = os.path.join(SALIDA, f)
             if f.lower().endswith((".mp3", ".wav")) and os.path.exists(p): return self._fichero(p, "audio/mpeg" if f.lower().endswith(".mp3") else "audio/wav")
+            return self._json({}, 404)
+        if u.path == "/clip":
+            f = (q.get("f") or [""])[0]; pq = os.path.normpath(os.path.join(SALIDA, f))
+            if f.startswith("videos/") and pq.startswith(os.path.normpath(SALIDA)) and f.lower().endswith((".mp4", ".jpg")) and os.path.isfile(pq): return self._fichero(pq, "video/mp4" if f.lower().endswith(".mp4") else "image/jpeg")
             return self._json({}, 404)
         if u.path == "/portada":
             f = (q.get("f") or [""])[0].replace("..", ""); pq = os.path.join(SALIDA, f)
@@ -469,6 +548,30 @@ class H(BaseHTTPRequestHandler):
                 if p.get("campo") == "artista": return self._json({"texto": ia_artista(est, p.get("idioma") or "es")})
                 t, tm = ia_titulo_tema(est, p.get("idioma") or "es"); return self._json({"texto": t if p.get("campo") == "titulo" else tm})
             except BaseException as e: return self._json({"error": msg_error(e)}, 500)
+        if r == "/api/jingle-letra":
+            try:
+                l = letra_jingle(p); tit = "Jingle · " + (p.get("negocio") or "").strip(); esl = (p.get("eslogan") or "").strip()
+                if not esl:
+                    try: esl = ollama_gen(f"Escribe UN eslogan publicitario de máximo 7 palabras para «{p.get('negocio')}» ({p.get('tipo')}), sin inventar datos ni precios. Responde SOLO con el eslogan.", 0.9).strip().split("\n")[0].strip(" \"«»'*.")
+                    except BaseException: esl = ""
+                return self._json({"letra": l, "titulo": tit, "eslogan": esl})
+            except BaseException as e: return self._json({"error": msg_error(e)}, 500)
+        if r == "/api/clip-universo":
+            arch = os.path.basename(p.get("archivo") or ""); d = lib_leer(); e = lib_ent(d, arch)
+            if e is None: return self._json({"error": "no encuentro la canción"}, 404)
+            u = clip_universo(e, bool(p.get("nuevo")), p.get("forzar")); st = os.path.splitext(arch)[0]; mu = os.path.join("videos", st, f"muestra-{int(time.time())}.jpg")
+            try:
+                esc = os.path.join(SALIDA, "videos", st, "escenas"); fo = next((os.path.join(esc, f) for f in sorted(os.listdir(esc)) if f.endswith("-h.jpg")), None) if os.path.isdir(esc) else None
+                if not fo and e.get("portada"): fo = os.path.join(SALIDA, e["portada"].replace("portada-3000-con-texto", "portada-3000-sin-texto"))
+                for f0 in glob.glob(os.path.join(SALIDA, "videos", st, "muestra-*.jpg")): os.remove(f0)
+                vc.muestra(e, u, os.path.join(SALIDA, mu), fo)
+            except BaseException as ex: mu = ""
+            e["clip"]["muestra"] = mu; lib_guardar(d); return self._json({"ok": True, "universo": u, "muestra": mu})
+        if r == "/api/clip":
+            with JLOCK:
+                if ACTIVO["video"]: return self._json({"id": ACTIVO["video"], "ya": True})
+                j = nuevo_job("video"); ACTIVO["video"] = j["id"]
+            threading.Thread(target=trabajo_clip, args=(j, p), daemon=True).start(); return self._json({"id": j["id"]})
         if r == "/api/crear":
             with JLOCK:
                 if ACTIVO["crear"]: return self._json({"id": ACTIVO["crear"], "ya": True})
@@ -478,7 +581,7 @@ class H(BaseHTTPRequestHandler):
             with JLOCK:
                 if ACTIVO["yt"]: return self._json({"id": ACTIVO["yt"], "ya": True})
                 j = nuevo_job("youtube"); ACTIVO["yt"] = j["id"]
-            threading.Thread(target=trabajo_youtube, args=(j, p.get("archivo") or "", p.get("publico")), daemon=True).start(); return self._json({"id": j["id"]})
+            threading.Thread(target=trabajo_youtube, args=(j, p.get("archivo") or "", p.get("publico"), p.get("clip")), daemon=True).start(); return self._json({"id": j["id"]})
         if r == "/api/conectar-youtube":
             def con():
                 try: yt().token_valido(True, True)
@@ -495,6 +598,8 @@ class H(BaseHTTPRequestHandler):
                     if os.path.isfile(q):
                         try: os.remove(q); n += 1
                         except OSError: pass
+            for f in fs:
+                for sub in ("portadas", "videos"): shutil.rmtree(os.path.join(SALIDA, sub, os.path.splitext(os.path.basename(f))[0]), ignore_errors=True)
             quitar = {os.path.splitext(os.path.basename(f))[0] for f in fs}
             lib_guardar([x for x in lib_leer() if os.path.splitext(x.get("archivo", ""))[0] not in quitar]); _EST["t"] = 0
             return self._json({"ok": True, "borrados": n})
@@ -539,7 +644,7 @@ class H(BaseHTTPRequestHandler):
                 if p.get(k) is not None: e[k] = str(p[k]).strip()[:120]
             lib_guardar(d); return self._json({"ok": True})
         if r == "/api/finder":
-            f = os.path.basename(p.get("archivo") or ""); c = p.get("portada"); subprocess.Popen(["open", os.path.join(SALIDA, "portadas", os.path.splitext(f)[0])] if c else ["open", "-R", os.path.join(SALIDA, f)]); return self._json({"ok": True})
+            f = os.path.basename(p.get("archivo") or ""); c = p.get("portada"); subprocess.Popen(["open", os.path.join(SALIDA, "videos" if p.get("clip") else "portadas", os.path.splitext(f)[0])] if (c or p.get("clip")) else ["open", "-R", os.path.join(SALIDA, f)]); return self._json({"ok": True})
         if r == "/api/salir": self._json({"ok": True}); threading.Thread(target=lambda: (time.sleep(0.4), os._exit(0)), daemon=True).start(); return
         return self._json({}, 404)
 
