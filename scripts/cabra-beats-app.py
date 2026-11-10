@@ -145,12 +145,12 @@ def registrar_letra(titulo, letra):
         d.append({"titulo": titulo, "h": h, "fecha": time.strftime("%Y-%m-%d %H:%M")}); json.dump(d, open(LETRAS_F, "w", encoding="utf8"))
     except BaseException: pass
 ANGULOS = ["empieza en mitad de una escena concreta", "cuenta una anécdota con nombre propio y un detalle único", "usa una metáfora inesperada del mar, la montaña o la cocina", "alterna recuerdo y presente", "dirígete a la persona en segunda persona con humor", "usa un objeto cotidiano como símbolo central", "empieza con una pregunta y respóndela en el estribillo", "cuéntala como una carta"]
-def letra_unica(titulo, estilo, idioma, tema, dur, upd_=None):
+def letra_unica(titulo, estilo, idioma, tema, dur, upd_=None, ctx=None):
     """Nunca devuelve una letra igual o parecida a una ya creada: reintenta con otro ángulo hasta 6 veces."""
     previas = [t for t, _ in letras_previas() if t][-10:]
     for i in range(6):
         extra = f" Enfoque obligatorio: {random.choice(ANGULOS)}. La letra debe ser completamente nueva y distinta a estas ya existentes: {', '.join(previas)}." if i or previas else ""
-        l = ia_letra(titulo, estilo, idioma, (tema or "") + extra, dur)
+        l = ia_letra(titulo, estilo, idioma, (tema or "") + extra, dur, ctx)
         if not letra_repetida(l): return l
         if upd_: upd_(i)
     raise RuntimeError("La IA me ha devuelto letras muy parecidas a otras que ya existen y por seguridad no las uso (YouTube no admite contenido repetido). Pulsa Crear otra vez o cambia el tema.")
@@ -184,10 +184,55 @@ def ia_titulo_de(idea, estilo, idioma):
         if 3 <= len(t) <= 60: return t
     except BaseException: pass
     return ""
-def ia_letra(titulo, estilo, idioma, tema, dur):
+DIALECTOS = {"Argentine Rioplatense": "español rioplatense de Argentina (vos, che, pibe, laburo, re-, quilombo; NUNCA «tú», ni jerga canaria ni de España)", "Spanish from Spain": "español de España (tú, vale, tío, guay, molar)",
+             "Canarian Spanish": "español canario (mi niño, chacho, guagua, fistro, ñoño, jerga canaria natural)", "Mexican": "español mexicano (güey, chido, neta, órale, padre; nada de jerga de España)",
+             "Colombian": "español colombiano (parce, bacano, chévere, qué más; nada de jerga de España)", "British": "inglés británico (mate, innit, lads)", "American": "inglés americano",
+             "Brazilian Portuguese": "português do Brasil", "European Portuguese from Portugal": "português de Portugal", "French": "français", "German": "Deutsch", "Italian": "italiano"}
+ACENTO_EN = {"Argentine Rioplatense": "Argentine Rioplatense Spanish accent with the typical 'sh' pronunciation of ll and y", "Spanish from Spain": "Castilian Spanish accent from Spain", "Canarian Spanish": "Canary Islands Spanish accent",
+             "Mexican": "Mexican Spanish accent", "Colombian": "Colombian Spanish accent", "British": "British English accent", "American": "American English accent", "Italian": "Italian accent",
+             "Brazilian Portuguese": "Brazilian Portuguese accent", "European Portuguese from Portugal": "European Portuguese accent", "French": "French accent", "German": "German accent"}
+IDIOMA_EN = {"es": "Spanish", "en": "English", "it": "Italian", "de": "German", "pt": "Portuguese", "fr": "French"}
+def es_rap(ids):
+    t = " ".join([(CAT.get(str(i).lower()) or {}).get("nombre", str(i)) + " " + tags_base(i, str(i).lower()) for i in ids]).lower()
+    return any(k in t for k in ("hip hop", "rap", "trap", "drill", "phonk", "cloud rap", "boom bap"))
+GUIAS_FAM = {"Urbano y hip hop": "flow urbano, ritmo marcado, personalidad y actitud; frases con pegada rítmica", "Latino y tropical": "ritmo bailable, frases cortas con pegada rítmica, coros fáciles de corear, sabor y picardía",
+             "Rock": "actitud, imágenes potentes, estribillo coreable tipo himno", "Electrónica": "pocas palabras, frases repetitivas e hipnóticas pensadas para un drop", "Raíces y folk": "narrativa con imágenes del paisaje y la gente, sencillez poética",
+             "Reggae y mundo": "mensaje positivo, ritmo relajado, frases repetidas tipo mantra", "Jazz, soul y funk": "elegancia y swing, emoción en cada frase, vocabulario sofisticado", "Cine, clásica y ambiente": "poética, minimalista y evocadora"}
+def guia_letra(ids):
+    if es_rap(ids): return "RAP: versos densos con rimas internas, flow y punchlines; el hook cantado es corto y pegadizo. Que suene a rap de verdad, no a canción pop con rimas.", True
+    f = (CAT.get(str(ids[0]).lower()) or {}).get("familia", ""); return GUIAS_FAM.get(f, ""), False
+VOZ_SEXO = {"hombre": "male lead vocals", "mujer": "female lead vocals", "duo": "male and female duet vocals", "coro": "group choir vocals, gang vocals", "rap": "male rap vocals, rhythmic spoken flow", "susurro": "soft intimate whispered vocals"}
+VOZ_GENERO = [(("flamenco", "rumba", "timple", "isa"), "passionate raw flamenco-style singing with melisma"), (("tango",), "dramatic expressive tango singing"), (("bolero", "balada", "ballad"), "tender emotional crooner vocals"),
+              (("salsa", "merengue", "bachata", "cumbia", "vallenato", "mambo"), "tropical sonero-style vocals with backing chorus"), (("reggaeton", "perreo", "dembow", "dancehall", "latin trap"), "urban melodic vocals with autotune touch"),
+              (("mariachi", "ranchera"), "powerful ranchera vibrato vocals"), (("soul", "motown", "gospel", "r&b", "neo soul"), "warm soulful gospel-tinged vocals with melismas"), (("jazz", "swing", "blues"), "smoky jazz club vocals"),
+              (("rock", "punk", "grunge", "metal"), "gritty powerful rock vocals"), (("country", "folk", "bluegrass", "celtic"), "honest warm storytelling vocals"), (("electro", "house", "techno", "trance", "edm", "synthwave"), "processed airy electronic vocals"),
+              (("reggae", "ska", "dub"), "laid-back reggae vocals with offbeat phrasing")]
+def voz_caption(ids, p, rap):
+    sexo = VOZ_SEXO.get(p.get("voz") or ""); txt = " ".join(tags_base(i, str(i).lower()) + " " + (CAT.get(str(i).lower()) or {}).get("nombre", "") for i in ids[:1]).lower(); gen = next((v for ks, v in VOZ_GENERO if any(k in txt for k in ks)), "")
+    if rap and p.get("voz") in (None, "", "auto", "hombre", "rap"): return "male rap vocals, rhythmic rap flow with a sung hook"
+    if rap and p.get("voz") == "mujer": return "female rap vocals, rhythmic flow with a sung hook"
+    return ", ".join(x for x in [sexo, gen] if x)
+def construir_caption(ids, pre, bpm, ex, inst, idioma, p):
+    """Prompt para el motor de música: en inglés, con el género mandando, voz y acento concretos y calidad de estudio."""
+    t0 = tags_base(ids[0], str(ids[0]).lower()); gen = t0.split(",")[0].strip(); rap = es_rap(ids); P = []
+    if pre: P.append(pre)
+    P.append(tags_combinados(ids))
+    if not inst:
+        P.append(voz_caption(ids, p, rap))
+        acc = ACENTO_EN.get(p.get("acento") or "")
+        P.append(f"lead vocals sung in {IDIOMA_EN.get(idioma, idioma)}" + (f" with {acc}" if acc else ""))
+    else: P.append("instrumental, no vocals")
+    P.append(", ".join(ex)); P.append(f"{bpm} BPM" if bpm else "")
+    P.append("professional studio production, polished mix and master, rich dynamics, wide stereo image, award-winning quality")
+    P.append(f"authentic {gen}" + ("" if gen.lower() in ("pop", "modern pop") else ", NOT generic pop"))
+    return ". ".join(x for x in P if x)
+def ia_letra(titulo, estilo, idioma, tema, dur, ctx=None):
     try:
         modelo(); estilo = nombres_estilos(estilo) if "|" in str(estilo) or str(estilo).lower() in CAT else estilo
-        return cl.letra_con_ollama(titulo, estilo, idioma, tema, dur <= 100)
+        ctx = ctx or {}; ids = ctx.get("ids") or [estilo]; guia, rap = guia_letra(ids); ac = ctx.get("acento"); dtxt = DIALECTOS.get(ac) if ac and ac != "neutro" else None
+        if dtxt and idioma == "es" and ac in ("British", "American", "Brazilian Portuguese", "European Portuguese from Portugal", "French", "German", "Italian"): dtxt = None
+        if dtxt: tema = f"{tema} DIALECTO OBLIGATORIO: escribe con el vocabulario y las expresiones de {dtxt}.".strip()
+        return cl.letra_con_ollama(titulo, estilo, idioma, tema, dur <= 100 if not rap else True, dtxt, guia, rap)
     except SystemExit as e: raise RuntimeError(msg_error(e))
 def ia_titulo_tema(estilo, idioma):
     try:
@@ -217,10 +262,10 @@ def azar(con_letra=True):
     ests = random.sample(list(CAT), random.choice([1, 1, 2, 3])); estilo = ests[0]; idioma = random.choice(["es", "es", "en", "it", "de"]); dur = random.choice([60, 90, 120, 150])
     titulo, tema = ia_titulo_tema(estilo, idioma); letra = ""
     if con_letra:
-        try: letra = ia_letra(titulo, estilo, idioma, tema, dur)
+        try: letra = ia_letra(titulo, estilo, idioma, tema, dur, {"ids": ests})
         except BaseException: letra = ""
     return {"titulo": titulo, "estilo": estilo, "estilos": ests, "idioma": idioma, "tema": tema, "duracion": dur, "letra": letra, "tono": random.choice(["", "C major", "A minor", "G major", "D minor", "E minor", "F major"]), "compas": random.choice(["4/4", "4/4", "3/4", "6/8"]),
-            "bpm": random.choice([0, 80, 90, 100, 110, 120]), "voz": random.choice(["hombre", "mujer", "duo", "auto"]), "energia": random.choice(["low", "medium", "high"]), "animo": random.sample(ANIMOS, 2), "instrumentos": random.sample(INSTR, 2)}
+            "bpm": random.choice([0, 80, 90, 100, 110, 120]), "voz": random.choice(["hombre", "mujer", "duo", "auto"]), "energia": random.choice(["low", "medium", "high"]), "animo": random.sample(ANIMOS, 1), "instrumentos": []}
 
 def lista_estilos(p):
     ids = [str(x).strip() for x in (p.get("estilos") or [p.get("estilo") or "pop"]) if str(x).strip()][:5]
@@ -253,14 +298,14 @@ def trabajo_crear(j, p):
             rep = letra_repetida(letra)
             if rep: raise RuntimeError(f"Esa letra es igual o muy parecida a «{rep}», que ya creaste. No se permite repetir letras (YouTube puede sancionar el canal). Cambia la letra o deja la caja vacía para que la IA escriba una nueva.")
             if n > 1 and not es_jingle: n = 1; upd(j, msg="Con una letra escrita por ti hago una sola versión (cada versión debe tener letra distinta).")
-        if not letra: upd(j, fase="letra", pc=3, msg="Escribiendo la letra con IA…"); letra = letra_unica(titulo, _nom, idioma, tema, dur, lambda i: upd(j, msg=f"Letra demasiado parecida a otra existente; escribo una nueva (intento {i+2}/6)…")); j["letra"] = letra
+        if not letra: upd(j, fase="letra", pc=3, msg="Escribiendo la letra con IA…"); letra = letra_unica(titulo, _nom, idioma, tema, dur, lambda i: upd(j, msg=f"Letra demasiado parecida a otra existente; escribo una nueva (intento {i+2}/6)…"), {"ids": ids_est, "acento": p.get("acento")}); j["letra"] = letra
         upd(j, fase="motor", pc=6, msg="Arrancando el motor de música (la primera vez puede tardar unos minutos)…")
         try: cl.asegurar_acestep()
         except SystemExit as e: raise RuntimeError(msg_error(e))
         hechas = []
         for i in range(n):
             if i > 0 and not inst and not letra_manual:
-                upd(j, fase="letra", msg=f"Escribiendo una letra nueva para la versión {i+1}…"); letra = letra_unica(titulo, _nom, idioma, tema, dur); j["letra"] = letra
+                upd(j, fase="letra", msg=f"Escribiendo una letra nueva para la versión {i+1}…"); letra = letra_unica(titulo, _nom, idioma, tema, dur, None, {"ids": ids_est, "acento": p.get("acento")}); j["letra"] = letra
             if not inst: registrar_letra(titulo, letra)
             base = 8 + i * (90 / n); ancho = 90 / n
             def hook(tid, meta, fase, pc, msg="", bib=None, base=base, ancho=ancho): upd(j, fase="generando", pc=int(min(97, base + ancho * (max(0, pc) / 100))), msg=(msg or "Generando…") + (f" · versión {i+1}/{n}" if n > 1 else ""))
@@ -271,12 +316,9 @@ def trabajo_crear(j, p):
             if p.get("compas"): ex.append(p["compas"] + " time signature")
             ex += [x for x in (p.get("animo") or []) if x]; ex += [x + " instrument" for x in (p.get("instrumentos") or []) if x]
             if p.get("energia"): ex.append(p["energia"] + " energy")
-            VOZ = {"hombre": "male vocals", "mujer": "female vocals", "duo": "male and female duet vocals", "coro": "choir, group vocals", "rap": "rap vocals, spoken flow", "susurro": "soft whispered vocals"}
-            if not inst and p.get("voz") in VOZ: ex.append(VOZ[p["voz"]])
-            if not inst and p.get("acento") and p["acento"] != "neutro": ex.append(p["acento"] + " accent")
             if es_jingle and not bpm: bpm = random.choice([100, 104, 108, 112, 118])
             JPRE = "advertising jingle, catchy memorable hook, polished professional studio production, bright clear lead vocal, tight arrangement, strong rhythmic groove, major key, radio-ready" if es_jingle else ""
-            pet = {"prompt": ". ".join(x for x in [JPRE, tags_combinados(ids_est), (f"{bpm} BPM" if bpm else ""), ", ".join(ex), "instrumental, sin voz" if inst else "", "idioma " + IDIOMAS.get(idioma, idioma), tema] if x), "lyrics": letra, "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
+            pet = {"prompt": construir_caption(ids_est, JPRE, bpm, ex, inst, idioma, p), "lyrics": letra, "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
                    "meta": {"titulo": titulo if n == 1 else f"{titulo} (v{i+1})", "estilo": re.sub(r"[^a-z0-9-]+", "-", estilo_id)[:30] or "libre", "formato": (p.get("formato") if es_jingle else "cancion"), "idioma": idioma, "marca": ""}}
             if p.get("tono"): pet["key_scale"] = p["tono"]
             if p.get("compas"): pet["time_signature"] = p["compas"].split("/")[0]
@@ -543,7 +585,7 @@ class H(BaseHTTPRequestHandler):
                 if p.get("campo") == "letra":
                     idea = p.get("letra") if es_borrador(p.get("letra")) else ""; tema = ((idea or "") + " " + (p.get("tema") or "")).strip(); tit = (p.get("titulo") or "").strip(); est = nombres_estilos(p.get("estilo") or "pop")
                     if not tit and idea: tit = ia_titulo_de(idea, est, p.get("idioma") or "es")
-                    return self._json({"texto": letra_unica(tit or "Sin título", p.get("estilo") or "pop", p.get("idioma") or "es", tema, int(p.get("duracion") or 120)), "titulo": tit})
+                    return self._json({"texto": letra_unica(tit or "Sin título", p.get("estilo") or "pop", p.get("idioma") or "es", tema, int(p.get("duracion") or 120), None, {"ids": lista_estilos(p), "acento": p.get("acento")}), "titulo": tit})
                 est = nombres_estilos(p.get("estilo") or "pop")
                 if p.get("campo") == "artista": return self._json({"texto": ia_artista(est, p.get("idioma") or "es")})
                 t, tm = ia_titulo_tema(est, p.get("idioma") or "es"); return self._json({"texto": t if p.get("campo") == "titulo" else tm})

@@ -100,27 +100,27 @@ def modelo_ollama():
     if not m: sys.exit("Ollama funciona pero no encuentro modelos. Dime dónde están: ejecuta  find /Volumes -maxdepth 4 -name manifests 2>/dev/null  — o usa --letra-archivo con tu propia letra.")
     print("Modelos encontrados:", ", ".join(x["name"] for x in m)[:200]); return m[0]["name"]
 
-def letra_con_ollama(titulo, estilo, idioma, tema, corta):
+def letra_con_ollama(titulo, estilo, idioma, tema, corta, idioma_txt=None, guia=None, rap=False):
     mod = modelo_ollama()
     if not mod: sys.exit("No encuentro Ollama con modelos. Arráncalo (ollama serve) y descarga uno (p. ej. ollama pull llama3.2), o usa --letra-archivo.")
-    secc = "[Verse 1], [Chorus], [Verse 2], [Chorus], [Outro]" if corta else "[Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Pre-Chorus], [Chorus], [Bridge], [Chorus], [Outro]"
-    pr = (f"Eres un compositor de éxitos virales. Escribe la letra de una canción ORIGINAL titulada «{titulo}», estilo {estilo}, escrita en {IDIOMAS.get(idioma, idioma)}. "
+    secc = ("[Verse 1], [Chorus], [Verse 2], [Chorus], [Verse 3], [Outro]" if rap else "[Verse 1], [Chorus], [Verse 2], [Chorus], [Outro]") if corta else "[Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Pre-Chorus], [Chorus], [Bridge], [Chorus], [Outro]"
+    pr = (f"Eres un compositor de éxitos virales. Escribe la letra de una canción ORIGINAL titulada «{titulo}», estilo {estilo}, escrita en {idioma_txt or IDIOMAS.get(idioma, idioma)}. "
           f"PETICIÓN DEL CLIENTE (lo más importante: respétala al pie de la letra: nombres, ocasión, detalles y tono): {tema or 'libre, con una historia concreta y emoción real'}.\n"
           "OBJETIVO: una canción con potencial comercial real, de las que la gente repite y comparte; que suene a canción de radio actual del género pedido, no a poema.\n"
           "REGLAS PARA QUE SEA PEGADIZA Y VIRAL:\n"
           "1) La primera línea debe enganchar de golpe (una imagen, una confesión o una pregunta que obligue a seguir escuchando).\n"
           "2) El estribillo es corto (2 a 4 líneas), con una frase gancho fácil de cantar y recordar, que repite el título o su idea; se repite IGUAL cada vez.\n"
-          "3) Versos de 4 líneas cortas (6 a 9 sílabas), con rima clara y ritmo natural al hablar.\n"
+          + ("3) RAP REAL: versos largos de 8 a 12 líneas de 12 a 16 sílabas, con rimas internas y encadenadas, flow con cambios de ritmo y punchlines; el estribillo es un hook corto cantado.\n" if rap else "3) Versos de 4 líneas cortas (6 a 9 sílabas), con rima clara y ritmo natural al hablar.\n") +
           "4) Imágenes concretas y sensoriales (lugares, objetos, gestos), emoción real, nada de frases vacías ni clichés.\n"
           "5) Un giro o sorpresa en el puente que cambie el sentido del estribillo.\n"
           "6) Una línea final memorable para el cierre. Sin nombres de artistas reales ni marcas.\n"
           "7) Si la petición nombra a una persona (cumpleaños, amigo, familiar, pareja, homenaje a alguien que ya no está), usa su nombre varias veces, incluido el estribillo, con detalles afectivos concretos; tono alegre si es fiesta, emotivo y luminoso si es recuerdo. No inventes hechos graves ni datos que no te den.\n"
           "8) El título aparece en el estribillo. Evita rimas obvias y palabras de relleno.\n"
-          f"Usa estas secciones con sus etiquetas entre corchetes, en este orden: {secc}. Devuelve SOLO la letra, sin explicaciones ni comillas ni comentarios.")
+          + (f"GUÍA DE ESTILO OBLIGATORIA (la letra debe sonar al género pedido): {guia}\n" if guia else "") + f"Usa estas secciones con sus etiquetas entre corchetes, en este orden: {secc}. Devuelve SOLO la letra, sin explicaciones ni comillas ni comentarios.")
     print(f"Escribiendo la letra con Ollama ({mod})…", flush=True)
     t = ""
     for _intento in range(2):
-        r = json.load(u.urlopen(u.Request(OLLAMA + "/api/generate", json.dumps({"model": mod, "prompt": pr, "stream": False, "keep_alive": "30m", "options": {"temperature": 0.9, "num_predict": 900}}).encode(), {"Content-Type": "application/json"}), timeout=900))
+        r = json.load(u.urlopen(u.Request(OLLAMA + "/api/generate", json.dumps({"model": mod, "prompt": pr, "stream": False, "keep_alive": "30m", "options": {"temperature": 0.9, "num_predict": 1500 if rap else 900}}).encode(), {"Content-Type": "application/json"}), timeout=900))
         t = (r.get("response") or "").strip(); t = re.sub(r"^```\w*\n|```$", "", t).strip()
         if "[" in t: t = t[t.index("["):]  # quita introducciones tipo «Aquí tienes la letra»
         if len(t) >= 60: break
