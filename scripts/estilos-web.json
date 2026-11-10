@@ -1,0 +1,137 @@
+[
+ {
+  "id": "afrobeat",
+  "nombre": "Afrobeat",
+  "tags": "afrobeat, percusión viva, guitarra ligera, bajo con groove, coros",
+  "bpm": [
+   98,
+   112
+  ]
+ },
+ {
+  "id": "balada",
+  "nombre": "Balada pop",
+  "tags": "pop ballad, piano, cuerdas suaves, batería suave, emotiva",
+  "bpm": [
+   66,
+   84
+  ]
+ },
+ {
+  "id": "house",
+  "nombre": "Electrónica house",
+  "tags": "house, bombo a cuatro tiempos, bajo, piano house, sintetizador brillante, risers, drops",
+  "bpm": [
+   120,
+   128
+  ]
+ },
+ {
+  "id": "flamenco",
+  "nombre": "Flamenco pop",
+  "tags": "flamenco pop, guitarra española, palmas, percusión cajón, fresco",
+  "bpm": [
+   96,
+   112
+  ]
+ },
+ {
+  "id": "boombap",
+  "nombre": "Hip hop boom bap",
+  "tags": "boom bap hip hop, caja seca, bombo pesado, bajo redondo, sample de piano, scratches",
+  "bpm": [
+   84,
+   94
+  ]
+ },
+ {
+  "id": "drill",
+  "nombre": "Hip hop drill",
+  "tags": "drill, 808 deslizante, hi-hats con tresillos, oscuro, tenso",
+  "bpm": [
+   138,
+   144
+  ]
+ },
+ {
+  "id": "melodico",
+  "nombre": "Hip hop melódico",
+  "tags": "melodic hip hop, guitarra limpia, piano, 808 suave, atmosférico",
+  "bpm": [
+   78,
+   92
+  ]
+ },
+ {
+  "id": "oldschool",
+  "nombre": "Hip hop old school",
+  "tags": "old school hip hop, breakbeat, funk bass, samples de vinilo, fiesta",
+  "bpm": [
+   88,
+   100
+  ]
+ },
+ {
+  "id": "folk",
+  "nombre": "Indie folk",
+  "tags": "indie folk, guitarra acústica, palmas, ukelele, banjo suave, cálido",
+  "bpm": [
+   92,
+   112
+  ]
+ },
+ {
+  "id": "lofi",
+  "nombre": "Lo-fi hip hop",
+  "tags": "lo-fi hop, piano suave, vinilo, batería relajada, bajo cálido",
+  "bpm": [
+   70,
+   86
+  ]
+ },
+ {
+  "id": "pop-tropical",
+  "nombre": "Pop tropical",
+  "tags": "pop tropical, guitarra limpia, bajo, batería, palmas, sintetizador brillante, verano",
+  "bpm": [
+   100,
+   112
+  ]
+ },
+ {
+  "id": "reggae",
+  "nombre": "Reggae",
+  "tags": "reggae, skank de guitarra, bajo profundo, órgano, relajado, surf",
+  "bpm": [
+   68,
+   84
+  ]
+ },
+ {
+  "id": "reggaeton",
+  "nombre": "Reguetón",
+  "tags": "reggaeton, dembow, bajo 808, sintetizador, guitarra limpia, perreo suave",
+  "bpm": [
+   90,
+   98
+  ]
+ },
+ {
+  "id": "rock",
+  "nombre": "Rock",
+  "tags": "rock, guitarras eléctricas, bajo, batería potente, energía",
+  "bpm": [
+   110,
+   150
+  ]
+ },
+ {
+  "id": "trap",
+  "nombre": "Trap",
+  "tags": "trap, hi-hats rápidos, 808 profundo, sintetizador oscuro, pausas",
+  "bpm": [
+   132,
+   150
+  ]
+ }
+]

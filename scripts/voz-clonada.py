@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""VOZ CLONADA de Cabra Beats Personal. Se ejecuta con el Python de la herramienta RVC (su entorno propio en el disco T5 EVO).
+Órdenes:  estado · modelos · entrenar --nombre X --audios CARPETA [--epocas 120] · cantar --voz X --entrada CANCION --salida SALIDA.mp3 [--tono 0]
+SOLO para tu voz o la de personas que te hayan dado permiso. Todo funciona en tu Mac y gratis."""
+import re
+import os, sys, json, glob, shutil, subprocess, argparse, time, random, urllib.request
+
+RVC = os.environ.get("RVC_DIR") or "/Volumes/T5 EVO/IslandCrewAI/herramientas/RVC-WebUI-MacOS"
+HF = "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/"
+MODELOS = {"assets/hubert/hubert_base.pt": "hubert_base.pt", "assets/rmvpe/rmvpe.pt": "rmvpe.pt", "assets/pretrained_v2/f0G40k.pth": "pretrained_v2/f0G40k.pth", "assets/pretrained_v2/f0D40k.pth": "pretrained_v2/f0D40k.pth"}
+def p(*a): print(*a, flush=True)
+
+def estado():
+    r = {"rvc": os.path.isdir(RVC), "modelos_base": {k: os.path.isfile(os.path.join(RVC, k)) for k in MODELOS}, "voces": [], "demucs": False}
+    r["modelos_ok"] = all(r["modelos_base"].values())
+    r["voces"] = sorted(os.path.splitext(os.path.basename(x))[0] for x in glob.glob(os.path.join(RVC, "assets/weights/*.pth")))
+    try:
+        import importlib.util; r["demucs"] = importlib.util.find_spec("demucs") is not None
+    except Exception: pass
+    print(json.dumps(r)); return r
+
+def bajar(destino, nombre):
+    os.makedirs(os.path.dirname(destino), exist_ok=True); tmp = destino + ".part"
+    rq = urllib.request.urlopen(urllib.request.Request(HF + nombre, headers={"User-Agent": "CabraBeats/1.0"}), timeout=60); tam = int(rq.headers.get("Content-Length") or 0); hecho = 0; t0 = time.time()
+    with open(tmp, "wb") as f:
+        while True:
+            b = rq.read(1 << 20)
+            if not b: break
+            f.write(b); hecho += len(b)
+            if tam and (time.time() - t0) > 2: p(f"  {os.path.basename(destino)}: {int(hecho * 100 / tam)} %"); t0 = time.time()
+    os.replace(tmp, destino)
+
+def modelos():
+    for rel, nombre in MODELOS.items():
+        d = os.path.join(RVC, rel)
+        if os.path.isfile(d) and os.path.getsize(d) > 1e6: p("Ya está:", rel); continue
+        p("Descargando", rel, "…"); bajar(d, nombre)
+    p("Modelos base listos.")
+
+def correr(cmd, **kw):
+    p("▶", " ".join(cmd)[:200]); r = subprocess.run(cmd, cwd=RVC, **kw)
+    if r.returncode != 0: sys.exit(f"Falló un paso (código {r.returncode}). Mira el mensaje de arriba.")
+
+def entrenar(nombre, audios, epocas, sr="40k"):
+    if not os.path.isdir(audios) or not [f for f in os.listdir(audios) if f.lower().endswith((".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aiff", ".aif"))]: sys.exit("No encuentro grabaciones en esa carpeta.")
+    for rel in MODELOS:
+        if not os.path.isfile(os.path.join(RVC, rel)): sys.exit("Faltan los modelos base. Pulsa «Descargar modelos de voz» primero.")
+    py = sys.executable; srn = 40000; exp = nombre; logs = os.path.join(RVC, "logs", exp); os.makedirs(logs, exist_ok=True)
+    env = {**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "1"}; dev = "mps"
+    p("PASO 1/5 · Preparando tus grabaciones"); correr([py, "infer/modules/train/preprocess.py", audios, str(srn), "2", logs, "False", "3.0"], env=env)
+    p("PASO 2/5 · Midiendo el tono de tu voz"); open(os.path.join(logs, "extract_f0_feature.log"), "w").close()
+    correr([py, "infer/modules/train/extract_f0_print.py", logs, "2", "rmvpe", dev, "False"], env=env)
+    p("PASO 3/5 · Aprendiendo el timbre de tu voz"); correr([py, "infer/modules/train/extract_feature_print.py", dev, "1", "0", "0", logs, "v2", "False"], env=env)
+    p("PASO 4/5 · Entrenando el modelo (es la parte larga)")
+    gt = os.path.join(logs, "0_gt_wavs"); fe = os.path.join(logs, "3_feature768"); f0 = os.path.join(logs, "2a_f0"); f0n = os.path.join(logs, "2b-f0nsf")
+    nm = lambda d: {n.split(".")[0] for n in os.listdir(d)}
+    names = nm(gt) & nm(fe) & nm(f0) & nm(f0n)
+    if not names: sys.exit("No se pudo preparar ninguna grabación. Usa audios más largos y claros (WAV o MP3).")
+    lines = [f"{gt}/{n}.wav|{fe}/{n}.npy|{f0}/{n}.wav.npy|{f0n}/{n}.wav.npy|0" for n in names]; random.shuffle(lines); open(os.path.join(logs, "filelist.txt"), "w").write("\n".join(lines))
+    cfg = os.path.join(logs, "config.json")
+    if not os.path.exists(cfg): shutil.copyfile(os.path.join(RVC, "configs/v1/40k.json"), cfg)
+    # el entrenamiento con el chip Apple no admite media precisión
+    c = json.load(open(cfg)); c.setdefault("train", {})["fp16_run"] = False; json.dump(c, open(cfg, "w"), indent=4)
+    correr([py, "infer/modules/train/train.py", "-e", exp, "-sr", "40k", "-f0", "1", "-bs", "4", "-te", str(epocas), "-se", "10", "-pg", "assets/pretrained_v2/f0G40k.pth", "-pd", "assets/pretrained_v2/f0D40k.pth", "-l", "1", "-c", "0", "-sw", "1", "-v", "v2", "-a", "Island Crew"], env=env)
+    p("PASO 5/5 · Creando el índice de tu voz")
+    import numpy as np, faiss
+    arr = np.concatenate([np.load(os.path.join(fe, n)) for n in sorted(os.listdir(fe))], 0); rng = np.arange(arr.shape[0]); np.random.shuffle(rng); arr = arr[rng]
+    nivf = max(1, min(int(16 * np.sqrt(arr.shape[0])), arr.shape[0] // 39)); idx = faiss.index_factory(768, f"IVF{nivf},Flat"); idx.train(arr)
+    for i in range(0, arr.shape[0], 8192): idx.add(arr[i:i + 8192])
+    os.makedirs(os.path.join(RVC, "assets/indices"), exist_ok=True); faiss.write_index(idx, os.path.join(RVC, "assets/indices", f"{exp}.index"))
+    peso = os.path.join(RVC, "assets/weights", f"{exp}.pth")
+    p("LISTO. Tu voz «" + exp + "» está creada." if os.path.isfile(peso) else "El entrenamiento terminó pero no encuentro el modelo final; revisa los pasos de arriba.")
+
+def cantar(voz, entrada, salida, tono=0):
+    if not os.path.isfile(os.path.join(RVC, "assets/weights", voz + ".pth")): sys.exit("Esa voz todavía no está entrenada.")
+    if shutil.which("ffmpeg") is None: sys.exit("Falta ffmpeg.")
+    import tempfile; tmp = tempfile.mkdtemp(prefix="vc-")
+    p("PASO 1/3 · Separando la voz de la música"); correr([sys.executable, "-m", "demucs", "--two-stems=vocals", "-o", tmp, "-n", "htdemucs", entrada])
+    base = os.path.splitext(os.path.basename(entrada))[0]; carp = glob.glob(os.path.join(tmp, "*", base))[0]
+    voc, inst = os.path.join(carp, "vocals.wav"), os.path.join(carp, "no_vocals.wav")
+    p("PASO 2/3 · Cambiando la voz por la tuya"); conv = os.path.join(tmp, "voz-convertida.wav")
+    os.environ.update({"weight_root": "assets/weights", "index_root": "logs", "outside_index_root": "assets/indices", "rmvpe_root": "assets/rmvpe", "PYTORCH_ENABLE_MPS_FALLBACK": "1"})
+    os.chdir(RVC); sys.path.insert(0, RVC); sys.argv = sys.argv[:1]
+    from configs import Config; from infer.modules.vc import VC; from scipy.io import wavfile
+    cfg = Config(); vc = VC(cfg); vc.get_vc(voz + ".pth")
+    ind = os.path.join(RVC, "assets/indices", voz + ".index")
+    _, wav = vc.vc_single(0, voc, int(tono), None, "rmvpe", ind if os.path.isfile(ind) else "", None, 0.66, 3, 0, 1, 0.33); wavfile.write(conv, wav[0], wav[1])
+    p("PASO 3/3 · Mezclando con la música")
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", inst, "-i", conv, "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=longest:normalize=0", "-codec:a", "libmp3lame", "-b:a", "192k", salida])
+    shutil.rmtree(tmp, ignore_errors=True)
+    if r.returncode != 0: sys.exit("No pude mezclar el resultado.")
+    p("LISTO:", salida)
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(); ap.add_argument("orden", choices=["estado", "modelos", "entrenar", "cantar"]); ap.add_argument("--nombre"); ap.add_argument("--audios"); ap.add_argument("--epocas", type=int, default=120)
+    ap.add_argument("--voz"); ap.add_argument("--entrada"); ap.add_argument("--salida"); ap.add_argument("--tono", type=int, default=0); a = ap.parse_args()
+    if a.orden == "estado": estado()
+    elif a.orden == "modelos": modelos()
+    elif a.orden == "entrenar": entrenar(re.sub(r"[^A-Za-z0-9_-]", "", a.nombre or "mivoz") if (re := re) else a.nombre, a.audios, a.epocas)
+    else: cantar(a.voz, a.entrada, a.salida, a.tono)
