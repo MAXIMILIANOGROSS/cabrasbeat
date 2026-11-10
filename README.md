@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="Cabras Beat" width="320"></p>
+
 # Cabra Beats
 
 Software de creación musical de **Island Crew** para negocios y todo tipo de proyectos.

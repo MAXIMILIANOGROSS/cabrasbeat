@@ -436,7 +436,8 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); q = parse_qs(u.query)
         if u.path == "/": b = open(os.path.join(AQUI, "cabra-beats-app.html"), encoding="utf8").read().replace("__TOKEN__", TOKEN).replace("__ESTILOS__", json.dumps(grupos_estilos(), ensure_ascii=False), 1).replace("__IDIOMAS__", json.dumps(IDIOMAS, ensure_ascii=False), 1).replace("__ANIMOS__", json.dumps(ANIMOS), 1).replace("__INSTR__", json.dumps(INSTR), 1).replace("__TEMAS__", json.dumps(TEMAS, ensure_ascii=False), 1).encode(); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
         if u.path == "/logo.png":
-            p = os.path.join(RAIZ, "public", "images", "icon-512.png")
+            p = os.path.join(AQUI, "cabra-beats-logo.png")
+            if not os.path.exists(p): p = os.path.join(RAIZ, "public", "images", "icon-512.png")
             if os.path.exists(p): return self._fichero(p, "image/png")
             return self._json({}, 404)
         if (q.get("t") or [""])[0] != TOKEN and self.headers.get("x-cb") != TOKEN: return self._json({"error": "sin permiso"}, 403)
