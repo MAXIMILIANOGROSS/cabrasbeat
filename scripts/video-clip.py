@@ -267,9 +267,9 @@ def montar(audio, letra, e, uni, salida, trabajo, formato="h", previa=False, llm
     if plg:
         cmd += ["-i", plg]; li = idx0 + len(piezas); fc.append(f"[{li}:v]format=rgba,colorchannelmixer=aa=0.75[lg]"); fc.append(f"{prev}[lg]overlay=x=W-w-{int(W * 0.025)}:y={barra + int(H * 0.025)}[bl]"); prev = "[bl]"
     fc.append(f"{prev}fade=t=in:st=0:d=0.8,fade=t=out:st={round(T - 1.5, 2)}:d=1.5[vf]"); fc.append(f"[1:a]afade=t=in:st=0:d=0.5,afade=t=out:st={round(T - 1.8, 2)}:d=1.8[af]")
-    sc = os.path.join(tmp, "filtros.txt"); open(sc, "w").write(";\n".join(fc))
+    sc = ";".join(fc)  # directo en la orden: las ffmpeg nuevas ya no aceptan -filter_complex_script
     prog(55, "Montando el vídeo final…"); os.makedirs(os.path.dirname(salida), exist_ok=True); tmp_sal = salida + ".parte.mp4"
-    _run(cmd + ["-filter_complex_script", sc, "-map", "[vf]", "-map", "[af]", "-t", str(T), "-c:v", "libx264", "-preset", "veryfast" if not previa else "ultrafast", "-crf", "21" if not previa else "26", "-pix_fmt", "yuv420p",
+    _run(cmd + ["-filter_complex", sc, "-map", "[vf]", "-map", "[af]", "-t", str(T), "-c:v", "libx264", "-preset", "veryfast" if not previa else "ultrafast", "-crf", "21" if not previa else "26", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp_sal], progreso=lambda p: prog(p, "Montando el vídeo final…"), total=T, base=55, ancho=44)
     os.replace(tmp_sal, salida); shutil.rmtree(tmp, ignore_errors=True); prog(100, "Videoclip listo."); return {"mundo": pr.get("mundo", ""), "tiempos": tl, "duracion": round(T, 1)}
 
