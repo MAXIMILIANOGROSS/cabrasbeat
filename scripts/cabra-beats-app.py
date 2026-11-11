@@ -417,6 +417,13 @@ def trabajo_crear(j, p):
             try: open(ruta[:-4] + "-ficha.txt", "w", encoding="utf8").write(ficha_texto({"titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%d/%m/%Y %H:%M"), "letra": "", **datos}, completa=True))
             except OSError: pass
             d = lib_leer(); d.insert(0, {"archivo": arch, "titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%Y-%m-%d %H:%M"), "letra": letra, "youtube": None, "familia": _fam, "estilos": ids_est, **datos, **({"tipo": "jingle", "negocio": p.get("negocio")} if es_jingle else {}), "ops": {k: p.get(k) for k in ("tono", "compas", "bpm", "voz", "acento", "animo", "instrumentos", "energia", "tema", "duracion") if p.get(k)}}); lib_guardar(d); hechas.append(arch)
+        vc = nombre_voz(p.get("voz_clon")) if p.get("voz_clon") else ""
+        if vc and hechas and not inst:
+            for q, arch_h in enumerate(list(hechas)):
+                k = {}; ct = threading.Thread(target=trabajo_voz, args=(k, {"orden": "cantar", "archivo": arch_h, "voz": vc, "tono": int(p.get("voz_clon_tono") or 0)}), daemon=True); ct.start()
+                while ct.is_alive():
+                    upd(j, fase="voz", pc=min(99, 90 + int(k.get("pc", 0) / 12 + q * 8 / max(1, len(hechas)))), msg=f"Pasando la canción {q+1}/{len(hechas)} a tu voz «{vc}»… " + str(k.get("msg", ""))[-70:]); time.sleep(2)
+                if k.get("ok") is False: upd(j, msg="La canción está hecha, pero no pude pasarla a tu voz: " + str(k.get("msg", ""))[:200])
         upd(j, fase="listo", pc=100, ok=True, msg=f"Listo: {len(hechas)} canción(es) en tu biblioteca.", res=hechas)
     except BaseException as e: upd(j, fase="fallo", ok=False, msg=msg_error(e))
     finally:
