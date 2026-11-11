@@ -70,13 +70,54 @@ def universo(e, usados=None, semilla=None, forzar=None):
 def frases(letra):
     out = []; sec = ""
     for l in str(letra or "").splitlines():
-        l = l.strip()
-        if not l: continue
+        l = re.sub(r"\*\*|__", "", l.strip()).strip()
+        if not l or l.startswith(("#", "---", "===")) or re.match(r"^\*?\s*(g[eé]nero|estilo|t[ií]tulo|tema|genre|style|title|bpm|tempo|idioma|voz)\s*[:：]", l, re.I) or re.match(r"^[\(\*_].*[\)\*_]$", l): continue
         if l.startswith("["): sec = l.strip("[] ").lower(); out.append(("__sec__", sec)); continue
         out.append(("l", l))
     return out
+
+def _py_voz():
+    return os.path.join(os.environ.get("RVC_DIR") or "/Volumes/T5 EVO/IslandCrewAI/herramientas/RVC-WebUI-MacOS", ".venv", "bin", "python")
+def _voz_sola(audio, carpeta, prog=None):
+    """Separa la voz de la música con Demucs (mucho mejor para que Whisper entienda). Devuelve la ruta del vocals.wav o None."""
+    dest = os.path.join(carpeta, "vocals.wav")
+    try:
+        if os.path.isfile(dest) and os.path.getmtime(dest) >= os.path.getmtime(audio): return dest
+    except OSError: pass
+    py = _py_voz()
+    if not os.path.isfile(py): return None
+    tmp = os.path.join(carpeta, "demucs-tmp"); shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        if prog: prog(3, "Separando la voz de la música para sincronizar bien la letra (1-3 minutos)…")
+        r = subprocess.run([py, "-m", "demucs", "--two-stems=vocals", "-o", tmp, "-n", "htdemucs", audio], capture_output=True, text=True, timeout=1500, env={**os.environ, "OMP_NUM_THREADS": "4", "KMP_DUPLICATE_LIB_OK": "TRUE", "PYTORCH_ENABLE_MPS_FALLBACK": "1"})
+        for raiz, _, fs in os.walk(tmp):
+            if "vocals.wav" in fs: shutil.copy(os.path.join(raiz, "vocals.wav"), dest); shutil.rmtree(tmp, ignore_errors=True); return dest
+    except Exception: pass
+    shutil.rmtree(tmp, ignore_errors=True); return None
+def intervalos_voz(wav16k):
+    """Tramos [(ini, fin)] en los que realmente se canta (energía de la pista de voz)."""
+    try:
+        import numpy as np
+        raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", wav16k, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True).stdout
+        x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+        if len(x) < 8000: return []
+        h = 800; n = len(x) // h; e = np.sqrt((x[:n * h].reshape(n, h) ** 2).mean(axis=1))
+        umbral = max(0.004, float(np.percentile(e, 90)) * 0.12); vivo = e > umbral
+        out = []; ini = None
+        for i, v in enumerate(vivo):
+            if v and ini is None: ini = i
+            if not v and ini is not None:
+                if i - ini >= 2: out.append([ini * 0.1, i * 0.1])
+                ini = None
+        if ini is not None: out.append([ini * 0.1, n * 0.1])
+        fus = []
+        for a, b in out:   # une pausas cortas (< 0.8 s)
+            if fus and a - fus[-1][1] < 0.8: fus[-1][1] = b
+            else: fus.append([a, b])
+        return [(a, b) for a, b in fus if b - a >= 0.4]
+    except Exception: return []
 def silabas(t): return max(1, len(re.findall(r"[aeiouyáéíóúüàèìòùäöâêîôû]+", t.lower())))
-def tiempos(letra, dur, intro=None, desfase=0.0):
+def tiempos(letra, dur, intro=None, desfase=0.0, voz=None):
     """Reparte las frases a lo largo de la parte cantada de la canción (según sus sílabas). Es una estimación: el desfase y el inicio se pueden ajustar."""
     fr = frases(letra); ls = [x for x in fr if x[0] == "l"]
     if not ls: return []
@@ -84,7 +125,21 @@ def tiempos(letra, dur, intro=None, desfase=0.0):
     peso = [];
     for tipo, t in fr:
         peso.append(3.0 if tipo == "__sec__" else float(silabas(t)) + 1.5)
-    tot = sum(peso); t0 = intro + desfase; out = []
+    tot = sum(peso)
+    if voz and sum(b - a for a, b in voz) > 8:   # reparte sobre el tiempo REAL en que se canta, no sobre toda la canción
+        V = sum(b - a for a, b in voz); acum = 0.0; out = []
+        def pos(s):
+            s = max(0.0, min(V, s))
+            for a, b in voz:
+                if s <= b - a: return a + s
+                s -= (b - a)
+            return voz[-1][1]
+        for (tipo, tx), p in zip(fr, peso):
+            d = V * p / tot
+            if tipo == "l": out.append({"texto": tx, "ini": round(pos(acum) + desfase, 2), "fin": round(max(pos(acum) + 1.2, pos(acum + d) - 0.1) + desfase, 2)})
+            acum += d
+        return out
+    t0 = intro + desfase; out = []
     for (tipo, t), p in zip(fr, peso):
         d = span * p / tot
         if tipo == "l": out.append({"texto": t, "ini": round(t0, 2), "fin": round(t0 + max(1.4, d - 0.15), 2)})
@@ -134,7 +189,7 @@ def alinear(audio, letra, idioma, cache, dur, prog=None, modelo="small"):
     """Devuelve ([{texto, ini, fin}], acierto 0-1) escuchando el audio, o (None, motivo) si no se puede."""
     lineas = [t for k, t in frases(letra) if k == "l"]
     if not lineas: return None, "sin letra"
-    clave = hashlib.md5((str(os.path.getsize(audio)) + str(int(os.path.getmtime(audio))) + letra + modelo).encode()).hexdigest()
+    clave = hashlib.md5((str(os.path.getsize(audio)) + str(int(os.path.getmtime(audio))) + letra + modelo + "v3vad").encode()).hexdigest()
     try:
         c = json.load(open(cache))
         if c.get("clave") == clave: return c["tl"], c["acierto"]
@@ -142,17 +197,22 @@ def alinear(audio, letra, idioma, cache, dur, prog=None, modelo="small"):
     try: from faster_whisper import WhisperModel
     except Exception as ex: return None, "falta el reconocedor de voz (faster-whisper)"
     try:
-        wav = os.path.join(os.path.dirname(cache), "voz16k.wav"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", audio, "-ac", "1", "-ar", "16000", wav], check=True)
+        wav = os.path.join(os.path.dirname(cache), "voz16k.wav"); fuente = _voz_sola(audio, os.path.dirname(cache), prog); sep = bool(fuente); fuente = fuente or audio; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", fuente, "-ac", "1", "-ar", "16000", wav], check=True)
         if prog: prog(3, "Escuchando la canción para sincronizar la letra (la primera vez descarga el modelo de voz, unos 500 MB)…")
         m = WhisperModel(modelo, device="cpu", compute_type="int8"); lang = {"es": "es", "en": "en", "it": "it", "de": "de", "pt": "pt", "fr": "fr"}.get(idioma)
         def oir(prompt):
-            segs, _ = m.transcribe(wav, language=lang, word_timestamps=True, initial_prompt=prompt, condition_on_previous_text=False, beam_size=5, vad_filter=False, temperature=0.0); out = []
+            segs, _ = m.transcribe(wav, language=lang, word_timestamps=True, initial_prompt=prompt, condition_on_previous_text=False, beam_size=5, vad_filter=sep, vad_parameters={"min_silence_duration_ms": 600}, temperature=0.0); out = []
             for sg in segs:
                 if prog and dur: prog(3 + int(2 * min(1, sg.end / dur)), f"Escuchando la canción… {int(sg.end)} s de {int(dur)} s")
                 for w in (sg.words or []):
                     n = _norm(w.word)
                     if n: out.append((n, float(w.start), float(w.end)))
-            return out
+            lim = []   # quita alucinaciones: la misma palabra repetida muchas veces seguidas
+            for i, w in enumerate(out):
+                if i >= 4 and all(out[j][0] == w[0] for j in range(i - 4, i)): continue
+                if i + 4 < len(out) and all(out[j][0] == w[0] for j in range(i, i + 5)): continue
+                lim.append(w)
+            return lim
         mejor = (None, 0.0)
         for prompt in (None, " ".join(lineas)[:380]):   # primero sin pista (tiempos más exactos); con la letra de pista solo si no se entiende
             pal = oir(prompt)
@@ -282,7 +342,11 @@ def montar(audio, letra, e, uni, salida, trabajo, formato="h", previa=False, llm
         if tl is None: aviso = str(ac)
         elif ac < 0.25: aviso = f"la voz se entendió poco (acierto {int(ac * 100)} %)"; tl = None
         else: sync = f"exacta ({int(ac * 100)} % de acierto)"; tl = [dict(x, ini=round(x["ini"] + desfase, 2), fin=round(x["fin"] + desfase, 2)) for x in tl]
-    if tl is None: tl = tiempos(letra, dur, intro, desfase)
+    if tl is None:
+        vw = os.path.join(trabajo, "voz16k.wav")
+        iv = intervalos_voz(vw) if os.path.isfile(vw) and os.path.isfile(os.path.join(trabajo, "vocals.wav")) else []
+        tl = tiempos(letra, dur, intro, desfase, iv or None)
+        if iv: sync = "estimada sobre la voz detectada"
     t0 = 0.0; T = dur
     if previa and tl: t0 = max(0.0, tl[0]["ini"] - 2.5); T = min(24.0, dur - t0)
     tl = [dict(x, ini=round(x["ini"] - t0, 2), fin=round(x["fin"] - t0, 2)) for x in tl if x["fin"] > t0 and x["ini"] < t0 + T]

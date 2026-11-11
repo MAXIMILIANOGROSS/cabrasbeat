@@ -134,7 +134,8 @@ def _gen(mod, pr, temp=0.9, n=900, t=900):
     return (r.get("response") or "").strip()
 def _solo_letra(t):
     t = re.sub(r"^```\w*\n|```$", "", (t or "").strip()).strip()
-    return t[t.index("["):] if "[" in t else t
+    t = t[t.index("["):] if "[" in t else t
+    return "\n".join(l for l in (re.sub(r"\*\*|__", "", x).rstrip() for x in t.splitlines()) if not l.strip().startswith(("#", "---", "===")) and not re.match(r"^\s*\*?\s*(g[eé]nero|estilo|t[ií]tulo|genre|style|title|bpm)\s*[:：]", l, re.I))
 def actualidad(consulta, n=5):
     """Titulares reales de Google Noticias (gratis, sin clave). Devuelve [(titular, medio, enlace)]; vacío si no hay internet."""
     import urllib.parse, xml.etree.ElementTree as ET
