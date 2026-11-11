@@ -254,6 +254,13 @@ def fuentes_guardar(titulo, fu):
 def fuentes_de(titulo):
     try: return json.load(open(FUENTES_F, encoding="utf8")).get(titulo) or []
     except Exception: return []
+def descargar_ollama():
+    """Saca el modelo de letras de la memoria: en un Mac de 16 GB compite con el motor de música y lo ralentiza."""
+    for url in {cl.OLLAMA, "http://127.0.0.1:11434", "http://127.0.0.1:11435"}:
+        try:
+            tags = json.load(ur.urlopen(url + "/api/ps", timeout=3)).get("models") or []
+            for m in tags: ur.urlopen(ur.Request(url + "/api/generate", json.dumps({"model": m.get("name") or m.get("model"), "keep_alive": 0}).encode(), {"Content-Type": "application/json"}), timeout=15).read()
+        except Exception: pass
 def ia_letra(titulo, estilo, idioma, tema, dur, ctx=None):
     try:
         modelo(); estilo = nombres_estilos(estilo) if "|" in str(estilo) or str(estilo).lower() in CAT else estilo
@@ -333,6 +340,7 @@ def trabajo_crear(j, p):
             if rep: raise RuntimeError(f"Esa letra es igual o muy parecida a «{rep}», que ya creaste. No se permite repetir letras (YouTube puede sancionar el canal). Cambia la letra o deja la caja vacía para que la IA escriba una nueva.")
             if n > 1 and not es_jingle: n = 1; upd(j, msg="Con una letra escrita por ti hago una sola versión (cada versión debe tener letra distinta).")
         if not letra: upd(j, fase="letra", pc=3, msg="Escribiendo la letra con IA…"); letra = letra_unica(titulo, _nom, idioma, tema, dur, lambda i: upd(j, msg=f"Letra demasiado parecida a otra existente; escribo una nueva (intento {i+2}/6)…"), {"ids": ids_est, "acento": p.get("acento")}); j["letra"] = letra
+        descargar_ollama()  # libera ~5 GB de memoria antes de generar la música
         upd(j, fase="motor", pc=6, msg="Arrancando el motor de música (la primera vez puede tardar unos minutos)…")
         try: cl.asegurar_acestep()
         except SystemExit as e: raise RuntimeError(msg_error(e))
