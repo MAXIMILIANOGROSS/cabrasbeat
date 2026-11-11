@@ -2,7 +2,7 @@
 """CABRA BEATS PERSONAL · programa propio para crear música en tu Mac, sin la web, sin Vercel y sin abrir direcciones.
 Motor de música (ACE-Step) + letras con IA local (Ollama) + biblioteca + subida a YouTube desde el Mac. Se abre en su propia ventana.
 Uso: python3 scripts/cabra-beats-app.py   ·   Parar: python3 scripts/cabra-beats-app.py --parar"""
-import glob, hashlib, os, sys, json, time, threading, random, re, shutil, subprocess, importlib.util, secrets, socket
+import datetime, glob, hashlib, os, sys, json, time, threading, random, re, shutil, subprocess, importlib.util, secrets, socket
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import urllib.request as ur
@@ -504,6 +504,48 @@ def trabajo_youtube(j, archivo, publico, clip=None, programar=None):
     except BaseException as ex: upd(j, fase="fallo", ok=False, msg=msg_error(ex))
     finally: ACTIVO["yt"] = None
 
+
+# ---- Cola de subidas programadas (30 canciones, 1 al día…) ----
+COLA_F = os.path.join(SALIDA, "cola-youtube.json"); COLA_W = {"t": None}; MAX_SUBIDAS_DIA = 5  # la cuota gratis de YouTube da para unas 5-6 subidas al día
+def cola_leer():
+    try: return json.load(open(COLA_F, encoding="utf8"))
+    except Exception: return []
+def cola_guardar(c):
+    tmp = COLA_F + ".tmp"; open(tmp, "w", encoding="utf8").write(json.dumps(c, ensure_ascii=False, indent=1)); os.replace(tmp, COLA_F)
+def cola_worker():
+    fallos = 0
+    try:
+        while True:
+            c = cola_leer(); pend = [x for x in c if x.get("estado") == "pendiente"]
+            if not pend: break
+            hoy = time.strftime("%Y-%m-%d")
+            if sum(1 for x in c if x.get("subida_dia") == hoy) >= MAX_SUBIDAS_DIA: time.sleep(900); continue
+            with JLOCK:
+                if ACTIVO["yt"]: busy = True
+                else: busy = False; j = nuevo_job("youtube"); ACTIVO["yt"] = j["id"]
+            if busy: time.sleep(20); continue
+            it = pend[0]; prog = it.get("programar")
+            try:
+                if not prog or datetime.datetime.fromisoformat(prog.replace("Z", "+00:00")) < datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=20):
+                    prog = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ"); it["programar"] = prog
+            except Exception: pass
+            trabajo_youtube(j, it["archivo"], False, None, prog)
+            c = cola_leer(); it = next((x for x in c if x.get("archivo") == it["archivo"] and x.get("estado") == "pendiente"), None)
+            if it is None: continue  # cancelada mientras subía
+            if j.get("ok"): it["estado"] = "subida"; it["subida_dia"] = hoy; it["msg"] = j.get("msg", "")[-200:]; fallos = 0
+            else:
+                m = str(j.get("msg", "")); it["msg"] = m[-300:]
+                if "quota" in m.lower() or "cuota" in m.lower(): cola_guardar(c); time.sleep(3600); continue  # sin cuota hoy: reintenta en una hora
+                it["estado"] = "error"; fallos += 1
+            cola_guardar(c)
+            if fallos >= 3: break  # algo va mal (p. ej. YouTube sin conectar): se para y te lo dice
+            time.sleep(5)
+    finally: COLA_W["t"] = None
+def cola_arrancar():
+    with JLOCK:
+        if COLA_W["t"] and COLA_W["t"].is_alive(): return
+        COLA_W["t"] = threading.Thread(target=cola_worker, daemon=True); COLA_W["t"].start()
+
 _EST = {"t": 0, "d": None}
 def vivo(url):
     try: ur.urlopen(url, timeout=2); return True
@@ -651,6 +693,27 @@ class H(BaseHTTPRequestHandler):
                 except BaseException: pass
                 _EST["t"] = 0
             threading.Thread(target=con, daemon=True).start(); return self._json({"ok": True, "msg": "Se abre el navegador para que aceptes el permiso de YouTube."})
+        if r == "/api/yt-lote":
+            c = cola_leer(); hay = {x["archivo"] for x in c if x.get("estado") in ("pendiente", "subida")}; lib = {x.get("archivo"): x for x in lib_leer()}; n = 0
+            for it in p.get("items") or []:
+                a = os.path.basename(it.get("archivo") or "")
+                if a in hay or not os.path.exists(os.path.join(SALIDA, a)) or (lib.get(a) or {}).get("youtube"): continue
+                c.append({"archivo": a, "titulo": (lib.get(a) or {}).get("titulo") or a, "programar": it.get("programar"), "estado": "pendiente"}); hay.add(a); n += 1
+            cola_guardar(c)
+            if n: cola_arrancar()
+            return self._json({"ok": True, "añadidas": n})
+        if r == "/api/yt-cola":
+            c = cola_leer(); return self._json({"cola": c, "activa": bool(COLA_W["t"] and COLA_W["t"].is_alive()), "max_dia": MAX_SUBIDAS_DIA})
+        if r == "/api/yt-cola-cancelar":
+            c = cola_leer()
+            for x in c:
+                if x.get("estado") in ("pendiente", "error"): x["estado"] = "cancelada"
+            cola_guardar(c); return self._json({"ok": True})
+        if r == "/api/yt-cola-reintentar":
+            c = cola_leer()
+            for x in c:
+                if x.get("estado") == "error": x["estado"] = "pendiente"
+            cola_guardar(c); cola_arrancar(); return self._json({"ok": True})
         if r == "/api/borrar":
             n = 0; fs = p.get("archivos") or []
             if p.get("subidas"): fs = [x["archivo"] for x in lib_leer() if x.get("youtube")]
@@ -742,5 +805,6 @@ def main():
         except BaseException: pass
         _EST["t"] = 0
     threading.Thread(target=calentar, daemon=True).start()
+    if any(x.get("estado") == "pendiente" for x in cola_leer()): cola_arrancar()
     print(f"Cabra Beats personal en marcha (puerto {pt}).", flush=True); srv.serve_forever()
 if __name__ == "__main__": main()
