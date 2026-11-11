@@ -308,7 +308,7 @@ def ia_letra(titulo, estilo, idioma, tema, dur, ctx=None):
         ctx = ctx or {}; ids = ctx.get("ids") or [estilo]; guia, rap = guia_letra(ids); ac = ctx.get("acento"); dtxt = DIALECTOS.get(ac) if ac and ac != "neutro" else None
         if dtxt and idioma == "es" and ac in ("British", "American", "Brazilian Portuguese", "European Portuguese from Portugal", "French", "German", "Italian"): dtxt = None
         if dtxt: tema = f"{tema} DIALECTO OBLIGATORIO: escribe con el vocabulario y las expresiones de {dtxt}.".strip()
-        aj = ajustes_leer()
+        aj = ajustes_leer(); os.environ["CB_POETA_NUBE"] = "0" if aj.get("poeta_nube") is False else "1"
         if aj.get("poeta"):
             l = cl.letra_poetica(titulo, estilo, idioma, tema, dur <= 100 if not rap else True, dtxt, guia, rap, bool(aj.get("actualidad")))
             fu = cl.FUENTES.get(titulo)
@@ -794,7 +794,7 @@ class H(BaseHTTPRequestHandler):
             return self._json({"ok": True})
         if r == "/api/ajustes":
             d = ajustes_leer()
-            for k in ("poeta", "actualidad"):
+            for k in ("poeta", "actualidad", "poeta_nube"):
                 if k in p: d[k] = bool(p[k])
             if p: json.dump(d, open(AJUSTES_F, "w", encoding="utf8"))
             return self._json(d)

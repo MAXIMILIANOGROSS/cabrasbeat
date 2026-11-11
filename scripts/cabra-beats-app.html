@@ -109,7 +109,7 @@ header.top .rt{display:flex;flex-direction:column;align-items:flex-end;gap:8px;f
 <main>
 <section class="card"><h2>Crear canción</h2>
 <button class="azar" id="azar">🎲 Rellenar TODO al azar con IA</button>
-<div class="sec s1 open" data-v="cancion"><div class="h">🎵 Básico</div><div class="b"><div style="margin:0 0 10px;padding:9px 11px;border:1px solid var(--b,#2a3140);border-radius:10px"><label class="chk" style="margin:0"><input type="checkbox" id="aj_poeta"> 🪶 <b>Modo poeta</b>: la IA piensa el concepto, escribe y luego corrige su propia letra (tarda unos minutos más)</label><label class="chk" style="margin:6px 0 0"><input type="checkbox" id="aj_act"> 📰 Inspirarse en la actualidad (titulares reales de hoy; se guardan las fuentes en la ficha)</label></div>
+<div class="sec s1 open" data-v="cancion"><div class="h">🎵 Básico</div><div class="b"><div style="margin:0 0 10px;padding:9px 11px;border:1px solid var(--b,#2a3140);border-radius:10px"><label class="chk" style="margin:0"><input type="checkbox" id="aj_poeta"> 🪶 <b>Modo poeta</b>: la IA piensa el concepto, escribe y luego corrige su propia letra (tarda unos minutos más)</label><label class="chk" style="margin:6px 0 0"><input type="checkbox" id="aj_nube" checked> ☁️ Escribir las letras con Gemini gratuito (mucho mejor poesía y rimas; se envía a Google solo el título, el estilo y la idea; si falla, usa el modelo del Mac)</label><label class="chk" style="margin:6px 0 0"><input type="checkbox" id="aj_act"> 📰 Inspirarse en la actualidad (titulares reales de hoy; se guardan las fuentes en la ficha)</label></div>
 <label>Título</label><div class="row"><input id="titulo" placeholder="Nombre de la canción"><button class="ia fit" data-ia="titulo">IA</button></div>
 <div class="row"><div><label>Estilos: elige hasta 5 y se mezclan</label><select id="estilo"><option value="">+ Añadir un estilo…</option></select></div><div><label>Idioma</label><select id="idioma"></select></div></div>
 <div class="row"><div><label>Duración (segundos)</label><input id="duracion" type="number" value="120" min="20" max="240"></div><div><label>Versiones</label><select id="n"><option>1</option><option>2</option><option>3</option></select></div></div>
@@ -353,8 +353,8 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button");i
  if(t.id==="pl_apl"){const F=FASES[Math.min(+PLAN.fase||0,4)];go("biblioteca");$("m_ritmo").value=F.c;$("mes").open=true;say(`Ritmo «${F.r}» puesto. Marca las canciones, elige el primer día y pulsa «Programar seleccionadas».`,"ok")}});
 {const _go=go;go=function(v){_go(v);if(v==="plan")planCargar()}}
 
-(async()=>{try{const a=await api("/api/ajustes",{});$("aj_poeta").checked=!!a.poeta;$("aj_act").checked=!!a.actualidad}catch(e){}
- const g=()=>api("/api/ajustes",{poeta:$("aj_poeta").checked,actualidad:$("aj_act").checked});$("aj_poeta").onchange=$("aj_act").onchange=g})();
+(async()=>{try{const a=await api("/api/ajustes",{});$("aj_poeta").checked=!!a.poeta;$("aj_act").checked=!!a.actualidad;$("aj_nube").checked=a.poeta_nube!==false}catch(e){}
+ const g=()=>api("/api/ajustes",{poeta:$("aj_poeta").checked,actualidad:$("aj_act").checked,poeta_nube:$("aj_nube").checked});$("aj_poeta").onchange=$("aj_act").onchange=$("aj_nube").onchange=g})();
 
 document.addEventListener("click",async e=>{const b=e.target.closest("#b-lim");if(!b)return;b.disabled=true;try{const r=await api("/api/limpiar",{});say(`🧹 Listo: ${r.archivos} restos eliminados, ${r.liberado_mb} MB liberados.`,"ok")}catch(x){say("No he podido limpiar: "+x.message,"ko")}b.disabled=false});
 </script></body></html>
