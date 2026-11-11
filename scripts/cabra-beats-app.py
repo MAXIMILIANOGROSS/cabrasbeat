@@ -619,6 +619,13 @@ class H(BaseHTTPRequestHandler):
             if not os.path.exists(p): p = os.path.join(RAIZ, "public", "images", "icon-512.png")
             if os.path.exists(p): return self._fichero(p, "image/png")
             return self._json({}, 404)
+        if u.path == "/avatar":
+            b = open(os.path.join(AQUI, "cabra-avatar.html"), encoding="utf8").read().replace("__TOKEN__", TOKEN).encode(); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if u.path.startswith("/av/"):
+            rel = u.path[4:].replace("..", ""); p = os.path.join(AQUI, "vendor-avatar", rel)
+            MIME = {".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".task": "application/octet-stream"}
+            if os.path.isfile(p): return self._fichero(p, MIME.get(os.path.splitext(p)[1], "application/octet-stream"))
+            return self._json({"error": "falta: ejecuta scripts/preparar-avatar.sh"}, 404)
         if (q.get("t") or [""])[0] != TOKEN and self.headers.get("x-cb") != TOKEN: return self._json({"error": "sin permiso"}, 403)
         if u.path == "/audio":
             f = os.path.basename((q.get("f") or [""])[0]); p = os.path.join(SALIDA, f)
@@ -693,6 +700,12 @@ class H(BaseHTTPRequestHandler):
                 except BaseException: pass
                 _EST["t"] = 0
             threading.Thread(target=con, daemon=True).start(); return self._json({"ok": True, "msg": "Se abre el navegador para que aceptes el permiso de YouTube."})
+        if r == "/api/avatar-informe":
+            f = os.path.join(SALIDA, "avatar-informe.json")
+            try: d = json.load(open(f, encoding="utf8"))
+            except Exception: d = []
+            d.append(p); json.dump(d[-30:], open(f, "w", encoding="utf8"), ensure_ascii=False, indent=1)
+            return self._json({"ok": True})
         if r == "/api/plan":
             f = os.path.join(SALIDA, "plan-crecimiento.json")
             try: d = json.load(open(f, encoding="utf8"))
