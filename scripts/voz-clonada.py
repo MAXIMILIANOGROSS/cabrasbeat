@@ -8,6 +8,9 @@ import os, sys, json, glob, shutil, subprocess, argparse, time, random, urllib.r
 RVC = os.environ.get("RVC_DIR") or "/Volumes/T5 EVO/IslandCrewAI/herramientas/RVC-WebUI-MacOS"
 
 
+# sin esto la conversión de voz se cierra sola en el chip Apple (conflicto de librerías de cálculo)
+os.environ.setdefault("OMP_NUM_THREADS", "1"); os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+
 def limpiar_basura():
     """Los discos externos (T5 EVO) crean copias «._archivo.py» que rompen librerías como fairseq. Se borran antes de usar la voz."""
     n = 0
@@ -79,6 +82,24 @@ def asegurar_deps():
 
 def p(*a): print(*a, flush=True)
 
+def reparar_modelos():
+    """Si un entrenamiento terminó pero no dejó el archivo final de la voz, lo crea desde el último punto guardado."""
+    hecho = []
+    for g in sorted(glob.glob(os.path.join(RVC, "logs", "*", "G_latest.pth"))):
+        nombre = os.path.basename(os.path.dirname(g))
+        if nombre.startswith(".") or os.path.isfile(os.path.join(RVC, "assets/weights", nombre + ".pth")): continue
+        try:
+            for k, v in (("rmvpe_root", "assets/rmvpe"), ("weight_root", "assets/weights"), ("index_root", "logs"), ("outside_index_root", "assets/indices")): os.environ.setdefault(k, v)
+            os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"; antes = os.getcwd(); os.chdir(RVC); sys.path.insert(0, RVC)
+            import torch; it = torch.load(g, map_location="cpu", weights_only=False).get("iteration", "?")
+            from infer.lib.train.process_ckpt import extract_small_model
+            r = extract_small_model(os.path.relpath(g, RVC), nombre, "Island Crew", "40k", 1, f"{it}epoch", "v2"); os.chdir(antes)
+            if os.path.isfile(os.path.join(RVC, "assets/weights", nombre + ".pth")): hecho.append(nombre); p(f"Voz «{nombre}» recuperada ({it} pasos).")
+            else: p("No pude crear la voz", nombre, str(r)[-200:])
+        except Exception as e: p("No pude recuperar", nombre, e)
+    return hecho
+
+
 def estado():
     r = {"rvc": os.path.isdir(RVC), "modelos_base": {k: os.path.isfile(os.path.join(RVC, k)) for k in MODELOS}, "voces": [], "demucs": False}
     r["modelos_ok"] = all(r["modelos_base"].values())
@@ -140,6 +161,7 @@ def entrenar(nombre, audios, epocas, sr="40k"):
     for i in range(0, arr.shape[0], 8192): idx.add(arr[i:i + 8192])
     os.makedirs(os.path.join(RVC, "assets/indices"), exist_ok=True); faiss.write_index(idx, os.path.join(RVC, "assets/indices", f"{exp}.index"))
     peso = os.path.join(RVC, "assets/weights", f"{exp}.pth")
+    if not os.path.isfile(peso): reparar_modelos()
     p("LISTO. Tu voz «" + exp + "» está creada." if os.path.isfile(peso) else "El entrenamiento terminó pero no encuentro el modelo final; revisa los pasos de arriba.")
 
 def cantar(voz, entrada, salida, tono=0):
@@ -169,5 +191,5 @@ if __name__ == "__main__":
     if a.orden == "estado": estado()
     elif a.orden == "modelos": modelos()
     elif a.orden == "entrenar": entrenar(re.sub(r"[^A-Za-z0-9_-]", "", a.nombre or "mivoz") if (re := re) else a.nombre, a.audios, a.epocas)
-    elif a.orden == "limpiar": p("limpiados:", limpiar_basura())
+    elif a.orden == "limpiar": p("limpiados:", limpiar_basura()); reparar_modelos()
     else: cantar(a.voz, a.entrada, a.salida, a.tono)
