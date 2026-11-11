@@ -103,7 +103,7 @@ def reparar_modelos():
 def estado():
     r = {"rvc": os.path.isdir(RVC), "modelos_base": {k: os.path.isfile(os.path.join(RVC, k)) for k in MODELOS}, "voces": [], "demucs": False}
     r["modelos_ok"] = all(r["modelos_base"].values())
-    r["voces"] = sorted(os.path.splitext(os.path.basename(x))[0] for x in glob.glob(os.path.join(RVC, "assets/weights/*.pth")))
+    r["voces"] = sorted(n for n in (os.path.splitext(os.path.basename(x))[0] for x in glob.glob(os.path.join(RVC, "assets/weights/*.pth"))) if not n.startswith(".") and not re.search(r"_e\d+_s\d+$", n))
     try:
         import importlib.util; r["demucs"] = importlib.util.find_spec("demucs") is not None
     except Exception: pass
@@ -164,6 +164,22 @@ def entrenar(nombre, audios, epocas, sr="40k"):
     if not os.path.isfile(peso): reparar_modelos()
     p("LISTO. Tu voz «" + exp + "» está creada." if os.path.isfile(peso) else "El entrenamiento terminó pero no encuentro el modelo final; revisa los pasos de arriba.")
 
+def mejorar(nombre, audios, extra):
+    """Sigue entrenando una voz ya creada con todas las grabaciones acumuladas. Antes guarda una copia para poder volver atrás."""
+    logs = os.path.join(RVC, "logs", nombre); g = os.path.join(logs, "G_latest.pth"); d = os.path.join(logs, "D_latest.pth")
+    if not (os.path.isfile(g) and os.path.isfile(d)): sys.exit("Esa voz no tiene punto de entrenamiento guardado. Créala primero con «Entrenar mi voz».")
+    limpiar_basura(); os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
+    import torch; it = int(torch.load(g, map_location="cpu", weights_only=False).get("iteration") or 0)
+    if it <= 0: sys.exit("No puedo leer cuántos pasos lleva esa voz.")
+    resp = os.path.join(os.path.dirname(audios.rstrip("/")), "respaldo", time.strftime("%Y%m%d-%H%M%S") + f"-{it}pasos"); os.makedirs(resp, exist_ok=True)
+    p("COPIA DE SEGURIDAD de tu voz actual en", resp)
+    for src in (os.path.join(RVC, "assets/weights", nombre + ".pth"), os.path.join(RVC, "assets/indices", nombre + ".index"), g, d):
+        if os.path.isfile(src): shutil.copy2(src, os.path.join(resp, os.path.basename(src)))
+    for sub in ("0_gt_wavs", "1_16k_wavs", "2a_f0", "2b-f0nsf", "3_feature768"): shutil.rmtree(os.path.join(logs, sub), ignore_errors=True)
+    p(f"Tu voz lleva {it} pasos de entrenamiento; le sumo {extra} más con todas tus grabaciones.")
+    entrenar(nombre, audios, it + extra)
+
+
 def cantar(voz, entrada, salida, tono=0):
     asegurar_deps(); limpiar_basura(); os.environ["COPYFILE_DISABLE"] = "1"; os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
     if not os.path.isfile(os.path.join(RVC, "assets/weights", voz + ".pth")): sys.exit("Esa voz todavía no está entrenada.")
@@ -186,10 +202,11 @@ def cantar(voz, entrada, salida, tono=0):
     p("LISTO:", salida)
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("orden", choices=["estado", "modelos", "entrenar", "cantar", "limpiar"]); ap.add_argument("--nombre"); ap.add_argument("--audios"); ap.add_argument("--epocas", type=int, default=120)
+    ap = argparse.ArgumentParser(); ap.add_argument("orden", choices=["estado", "modelos", "entrenar", "mejorar", "cantar", "limpiar"]); ap.add_argument("--nombre"); ap.add_argument("--audios"); ap.add_argument("--epocas", type=int, default=120)
     ap.add_argument("--voz"); ap.add_argument("--entrada"); ap.add_argument("--salida"); ap.add_argument("--tono", type=int, default=0); a = ap.parse_args()
     if a.orden == "estado": estado()
     elif a.orden == "modelos": modelos()
     elif a.orden == "entrenar": entrenar(re.sub(r"[^A-Za-z0-9_-]", "", a.nombre or "mivoz") if (re := re) else a.nombre, a.audios, a.epocas)
+    elif a.orden == "mejorar": mejorar(re.sub(r"[^A-Za-z0-9_-]", "", a.nombre or "mivoz"), a.audios, a.epocas)
     elif a.orden == "limpiar": p("limpiados:", limpiar_basura()); reparar_modelos()
     else: cantar(a.voz, a.entrada, a.salida, a.tono)

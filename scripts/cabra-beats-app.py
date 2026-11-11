@@ -33,6 +33,11 @@ def trabajo_voz(j, p):
             nom = nombre_voz(p.get("nombre")); carp = os.path.join(SALIDA, "voces", nom, "audios")
             if not os.path.isdir(carp) or not os.listdir(carp): raise RuntimeError("Primero sube tus grabaciones (botón «Subir grabaciones»).")
             cmd = [VOZ_PY, VOZ_SCRIPT, "entrenar", "--nombre", nom, "--audios", carp, "--epocas", str(int(p.get("epocas") or 120))]
+        elif orden == "mejorar":
+            if not p.get("permiso"): raise RuntimeError("Marca la casilla de permiso: solo se mejora tu voz o la de quien te lo haya autorizado.")
+            nom = nombre_voz(p.get("nombre")); carp = os.path.join(SALIDA, "voces", nom, "audios")
+            if not os.path.isdir(carp) or not os.listdir(carp): raise RuntimeError("Esa voz no tiene grabaciones. Sube más audios con el mismo nombre de voz.")
+            cmd = [VOZ_PY, VOZ_SCRIPT, "mejorar", "--nombre", nom, "--audios", carp, "--epocas", str(min(300, max(2, int(p.get("epocas") or 60))))]
         elif orden == "cantar":
             arch = os.path.basename(p.get("archivo") or ""); ent = os.path.join(SALIDA, arch); nom = nombre_voz(p.get("voz"))
             if not os.path.isfile(ent): raise RuntimeError("No encuentro esa canción.")
