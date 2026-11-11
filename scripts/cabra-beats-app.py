@@ -261,6 +261,47 @@ def descargar_ollama():
             tags = json.load(ur.urlopen(url + "/api/ps", timeout=3)).get("models") or []
             for m in tags: ur.urlopen(ur.Request(url + "/api/generate", json.dumps({"model": m.get("name") or m.get("model"), "keep_alive": 0}).encode(), {"Content-Type": "application/json"}), timeout=15).read()
         except Exception: pass
+ACE_TMP = os.path.expanduser("~/IslandCrewAI/ACE-Step-1.5/.cache/acestep/tmp/api_audio")
+def ocupado():
+    nom = {"crear": "una canción", "video": "un videoclip", "yt": "una subida a YouTube", "portada": "una portada", "voz": "un proceso de voz"}
+    return [nom.get(k, k) for k, v in ACTIVO.items() if v]
+def _peso(ruta):
+    try: return os.path.getsize(ruta)
+    except OSError: return 0
+def limpiar_temporales(edad_s=1200, todo=False):
+    """Borra lo que queda a medias o sobrante: WAVs en bruto del motor de música (carpeta interna del Mac), portadas/vídeos de canciones que ya no están en la biblioteca y temporales. Con todo=True ignora la edad."""
+    lib_n = 0; liberado = 0; ahora = time.time(); hay = any(ACTIVO.values())
+    lim = ahora + 1 if todo else ahora - (10800 if hay else edad_s)
+    def quitar(ruta):
+        nonlocal lib_n, liberado
+        try:
+            if os.path.isdir(ruta): tam = sum(_peso(os.path.join(a, f)) for a, _, fs in os.walk(ruta) for f in fs); shutil.rmtree(ruta, ignore_errors=True)
+            else: tam = _peso(ruta); os.remove(ruta)
+            liberado += tam; lib_n += 1
+        except OSError: pass
+    try:
+        for f in os.listdir(ACE_TMP):
+            q = os.path.join(ACE_TMP, f)
+            if not f.startswith("._") and os.path.isfile(q) and os.path.getmtime(q) < lim: quitar(q)
+            elif f.startswith("._"): quitar(q)
+    except OSError: pass
+    if not hay or todo:
+        try:
+            enlib = {os.path.splitext(x.get("archivo", ""))[0] for x in lib_leer()}
+            enlib |= {os.path.splitext(f)[0].replace("-ficha", "") for f in os.listdir(SALIDA) if f.lower().endswith((".mp3", ".wav", ".txt")) and not f.startswith("._")}
+            for sub in ("portadas", "videos"):
+                b = os.path.join(SALIDA, sub)
+                for d in os.listdir(b) if os.path.isdir(b) else []:
+                    q = os.path.join(b, d)
+                    if d.startswith("._") or (os.path.isdir(q) and d not in enlib and "audiolibro" not in d and os.path.getmtime(q) < (ahora + 1 if todo else ahora - 3600)): quitar(q)
+            for pat in ("*_af.wav", "*_rec.wav", "*.part", "*.tmp"):
+                for q in glob.glob(os.path.join(SALIDA, pat)): quitar(q)
+            yt = os.path.join(SALIDA, "_yt_tmp")
+            for f in os.listdir(yt) if os.path.isdir(yt) else []:
+                q = os.path.join(yt, f)
+                if os.path.getmtime(q) < lim: quitar(q)
+        except OSError: pass
+    return {"archivos": lib_n, "liberado_mb": round(liberado / 1e6, 1)}
 def ia_letra(titulo, estilo, idioma, tema, dur, ctx=None):
     try:
         modelo(); estilo = nombres_estilos(estilo) if "|" in str(estilo) or str(estilo).lower() in CAT else estilo
@@ -378,7 +419,10 @@ def trabajo_crear(j, p):
             d = lib_leer(); d.insert(0, {"archivo": arch, "titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%Y-%m-%d %H:%M"), "letra": letra, "youtube": None, "familia": _fam, "estilos": ids_est, **datos, **({"tipo": "jingle", "negocio": p.get("negocio")} if es_jingle else {}), "ops": {k: p.get(k) for k in ("tono", "compas", "bpm", "voz", "acento", "animo", "instrumentos", "energia", "tema", "duracion") if p.get(k)}}); lib_guardar(d); hechas.append(arch)
         upd(j, fase="listo", pc=100, ok=True, msg=f"Listo: {len(hechas)} canción(es) en tu biblioteca.", res=hechas)
     except BaseException as e: upd(j, fase="fallo", ok=False, msg=msg_error(e))
-    finally: ACTIVO["crear"] = None
+    finally:
+        ACTIVO["crear"] = None
+        try: limpiar_temporales(120)
+        except Exception: pass
 
 def titulo_tecnico(t):
     """«trap · cancion · es», «Sin título 1523»…: nombres de archivo, no títulos de canción."""
@@ -653,6 +697,7 @@ class H(BaseHTTPRequestHandler):
             if not os.path.exists(p): p = os.path.join(RAIZ, "public", "images", "icon-512.png")
             if os.path.exists(p): return self._fichero(p, "image/png")
             return self._json({}, 404)
+        if u.path == "/api/ocupado": return self._json({"activo": ocupado()})
         if u.path == "/avatar":
             b = open(os.path.join(AQUI, "cabra-avatar.html"), encoding="utf8").read().replace("__TOKEN__", TOKEN).encode(); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
         if u.path.startswith("/av/"):
@@ -746,6 +791,8 @@ class H(BaseHTTPRequestHandler):
                 if k in p: d[k] = bool(p[k])
             if p: json.dump(d, open(AJUSTES_F, "w", encoding="utf8"))
             return self._json(d)
+        if r == "/api/limpiar":
+            return self._json(limpiar_temporales(300))
         if r == "/api/plan":
             f = os.path.join(SALIDA, "plan-crecimiento.json")
             try: d = json.load(open(f, encoding="utf8"))
@@ -850,6 +897,8 @@ def abrir_ventana(url):
     else: subprocess.Popen(["open", url])
 def main():
     os.makedirs(os.path.dirname(INFO), exist_ok=True)
+    if "--limpiar" in sys.argv:
+        r = limpiar_temporales(0, True); print(f"Limpieza hecha: {r['archivos']} elementos, {r['liberado_mb']} MB liberados."); return
     if "--parar" in sys.argv:
         try: i = json.load(open(INFO)); os.kill(int(i["pid"]), 15); print("Cabra Beats parado.")
         except Exception: print("No estaba en marcha.")
@@ -868,6 +917,7 @@ def main():
         except BaseException: pass
         _EST["t"] = 0
     threading.Thread(target=calentar, daemon=True).start()
+    threading.Thread(target=lambda: (time.sleep(5), limpiar_temporales(1200)), daemon=True).start()
     if any(x.get("estado") == "pendiente" for x in cola_leer()): cola_arrancar()
     print(f"Cabra Beats personal en marcha (puerto {pt}).", flush=True); srv.serve_forever()
 if __name__ == "__main__": main()

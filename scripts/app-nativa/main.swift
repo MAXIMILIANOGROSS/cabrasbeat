@@ -60,8 +60,38 @@ class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNa
         if let u = a.request.url, a.navigationType == .linkActivated, let h = u.host, h != "127.0.0.1" { NSWorkspace.shared.open(u); decisionHandler(.cancel); return }
         decisionHandler(.allow)
     }
-    func windowWillClose(_ n: Notification) {
-        sh("python3 '\(raiz)/scripts/cabra-beats-app.py' --parar", espera: true); NSApp.terminate(nil)
+    var cerrando = false, limpiarAlCerrar = false
+    // Pregunta al programa si está creando algo; nil = no responde (se deja cerrar)
+    func trabajando() -> [String]? {
+        guard let p = puerto(), let u = URL(string: "http://127.0.0.1:\(p)/api/ocupado") else { return nil }
+        var r = URLRequest(url: u); r.timeoutInterval = 2; var out: [String]? = nil; let sem = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { d, _, _ in
+            if let d = d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { out = (j["activo"] as? [String]) ?? [] }
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + 3); return out
     }
+    func confirmarCierre() -> Bool {
+        guard let l = trabajando(), !l.isEmpty else { return true }
+        let a = NSAlert(); a.alertStyle = .warning; a.messageText = "Cabra Beats está trabajando"
+        a.informativeText = "Ahora mismo está haciendo: " + l.joined(separator: ", ") + ".\n\nSi cierras ahora, lo que se esté creando se queda a medias y ocupa espacio en el disco.\n\n• Esperar: sigue trabajando y cierras cuando termine.\n• Cerrar y borrar lo parcial: cancela el trabajo y elimina los restos del disco."
+        a.addButton(withTitle: "Esperar"); a.addButton(withTitle: "Cerrar y borrar lo parcial")
+        if a.runModal() == .alertFirstButtonReturn { return false }
+        limpiarAlCerrar = true; return true
+    }
+    func finalizar() {
+        if cerrando { return }; cerrando = true
+        sh("python3 '\(raiz)/scripts/cabra-beats-app.py' --parar", espera: true)
+        if limpiarAlCerrar {
+            sh("pkill -f acestep-api; pkill -f start_api_server_macos; sleep 2; python3 '\(raiz)/scripts/cabra-beats-app.py' --limpiar >> '\(casa)/IslandCrewAI/cabra-beats-app.log' 2>&1", espera: true)
+        }
+    }
+    func windowShouldClose(_ s: NSWindow) -> Bool { return cerrando || confirmarCierre() }
+    func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
+        if cerrando { return .terminateNow }
+        if !confirmarCierre() { return .terminateCancel }
+        finalizar(); return .terminateNow
+    }
+    func windowWillClose(_ n: Notification) { finalizar(); NSApp.terminate(nil) }
 }
 let app = NSApplication.shared; let del = App(); app.delegate = del; app.run()
