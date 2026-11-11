@@ -243,8 +243,8 @@ def construir_caption(ids, pre, bpm, ex, inst, idioma, p):
     return ". ".join(x for x in P if x)
 AJUSTES_F = os.path.join(SALIDA, "ajustes-compositor.json"); FUENTES_F = os.path.join(SALIDA, "fuentes-letras.json")
 def ajustes_leer():
-    try: return json.load(open(AJUSTES_F, encoding="utf8"))
-    except Exception: return {}
+    try: return {"poeta": True, **json.load(open(AJUSTES_F, encoding="utf8"))}
+    except Exception: return {"poeta": True}
 def fuentes_guardar(titulo, fu):
     try:
         try: d = json.load(open(FUENTES_F, encoding="utf8"))

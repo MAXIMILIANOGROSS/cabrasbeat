@@ -145,7 +145,7 @@ def actualidad(consulta, n=5):
             if len(out) >= n: break
         return [o for o in out if o[0]]
     except Exception: return []
-PROHIBIDAS = "destino, universo, heridas, estrellas, sombras, fuego, alas, infinito, volar, eterno, alma gemela"
+PROHIBIDAS = "destino, universo, heridas, estrellas, sombras, fuego, alas, infinito, volar, eterno, alma gemela, susurros, latidos, cielo, brillar, sueños, horizonte, llama"
 def letra_poetica(titulo, estilo, idioma, tema, corta, idioma_txt=None, guia=None, rap=False, con_actualidad=False):
     """Letra en 3 pasadas: 1) concepto + banco de imágenes, 2) borrador, 3) edición crítica. Opcional: titulares reales como inspiración (sin inventar datos)."""
     mod = modelo_ollama()
