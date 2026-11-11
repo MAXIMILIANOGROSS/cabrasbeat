@@ -498,7 +498,7 @@ def trabajo_youtube(j, archivo, publico, clip=None, programar=None):
         mini_ok, mini_msg = False, "esta canción no tiene portada creada"
         if e.get("portada_yt"):
             upd(j, pc=96, msg="Poniendo la portada como miniatura del vídeo…"); mini_ok, mini_msg = y.miniatura_jpg(r["id"], os.path.join(SALIDA, e["portada_yt"]), tok)
-        e["youtube"] = {"url": url, "estado": real, "miniatura": bool(mini_ok), "programado_para": (r.get("status") or {}).get("publishAt") or ""}; d = [x for x in d if x.get("archivo") != e["archivo"]]; d.insert(0, e); lib_guardar(d)
+        e["youtube"] = {"url": url, "estado": real, "fecha": time.strftime("%Y-%m-%d"), "miniatura": bool(mini_ok), "programado_para": (r.get("status") or {}).get("publishAt") or ""}; d = [x for x in d if x.get("archivo") != e["archivo"]]; d.insert(0, e); lib_guardar(d)
         nota_m = " · Miniatura: tu portada ✔" if mini_ok else (f" · Miniatura NO puesta ({mini_msg})" if e.get("portada_yt") else " · Sin portada: YouTube usará un fotograma como miniatura")
         upd(j, fase="listo", pc=100, ok=True, msg=("Publicada" if real == "public" else "Subida como PRIVADA (revísala y publícala en YouTube Studio)") + nota_m + ": " + url, res=url)
     except BaseException as ex: upd(j, fase="fallo", ok=False, msg=msg_error(ex))
@@ -693,6 +693,16 @@ class H(BaseHTTPRequestHandler):
                 except BaseException: pass
                 _EST["t"] = 0
             threading.Thread(target=con, daemon=True).start(); return self._json({"ok": True, "msg": "Se abre el navegador para que aceptes el permiso de YouTube."})
+        if r == "/api/plan":
+            f = os.path.join(SALIDA, "plan-crecimiento.json")
+            try: d = json.load(open(f, encoding="utf8"))
+            except Exception: d = {}
+            if p.get("guardar"):
+                nuevo = {k: p["guardar"].get(k) for k in ("inicio", "fase", "subs", "horas", "shorts", "avisos", "vistas") if k in p["guardar"]}
+                h = d.get("historial") or []
+                if any(k in nuevo for k in ("subs", "horas", "vistas")): h.append({"fecha": time.strftime("%Y-%m-%d"), "subs": nuevo.get("subs", d.get("subs")), "horas": nuevo.get("horas", d.get("horas")), "vistas": nuevo.get("vistas", d.get("vistas"))})
+                d.update(nuevo); d["historial"] = h[-60:]; json.dump(d, open(f, "w", encoding="utf8"), ensure_ascii=False, indent=1)
+            return self._json(d)
         if r == "/api/yt-lote":
             c = cola_leer(); hay = {x["archivo"] for x in c if x.get("estado") in ("pendiente", "subida")}; lib = {x.get("archivo"): x for x in lib_leer()}; n = 0
             for it in p.get("items") or []:
