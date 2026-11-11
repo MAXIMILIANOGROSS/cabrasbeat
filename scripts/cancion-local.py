@@ -128,6 +128,58 @@ def letra_con_ollama(titulo, estilo, idioma, tema, corta, idioma_txt=None, guia=
     if len(t) < 60: sys.exit("Ollama devolvió una letra demasiado corta. Prueba otra vez o usa --letra-archivo.")
     return t
 
+FUENTES = {}  # título -> [(titular, medio, enlace)] usados como inspiración
+def _gen(mod, pr, temp=0.9, n=900, t=900):
+    r = json.load(u.urlopen(u.Request(OLLAMA + "/api/generate", json.dumps({"model": mod, "prompt": pr, "stream": False, "keep_alive": "30m", "options": {"temperature": temp, "num_predict": n}}).encode(), {"Content-Type": "application/json"}), timeout=t))
+    return (r.get("response") or "").strip()
+def _solo_letra(t):
+    t = re.sub(r"^```\w*\n|```$", "", (t or "").strip()).strip()
+    return t[t.index("["):] if "[" in t else t
+def actualidad(consulta, n=5):
+    """Titulares reales de Google Noticias (gratis, sin clave). Devuelve [(titular, medio, enlace)]; vacío si no hay internet."""
+    import urllib.parse, xml.etree.ElementTree as ET
+    try:
+        x = u.urlopen(u.Request("https://news.google.com/rss/search?q=" + urllib.parse.quote(consulta or "tecnología") + "&hl=es&gl=ES&ceid=ES:es", headers={"User-Agent": "Mozilla/5.0"}), timeout=15).read(); out = []
+        for it in ET.fromstring(x).iter("item"):
+            tt = (it.findtext("title") or "").strip(); out.append((tt, (it.findtext("source") or "").strip(), (it.findtext("link") or "").strip()))
+            if len(out) >= n: break
+        return [o for o in out if o[0]]
+    except Exception: return []
+PROHIBIDAS = "destino, universo, heridas, estrellas, sombras, fuego, alas, infinito, volar, eterno, alma gemela"
+def letra_poetica(titulo, estilo, idioma, tema, corta, idioma_txt=None, guia=None, rap=False, con_actualidad=False):
+    """Letra en 3 pasadas: 1) concepto + banco de imágenes, 2) borrador, 3) edición crítica. Opcional: titulares reales como inspiración (sin inventar datos)."""
+    mod = modelo_ollama()
+    if not mod: sys.exit("No encuentro Ollama con modelos.")
+    leng = idioma_txt or IDIOMAS.get(idioma, idioma); hechos = ""; FUENTES.pop(titulo, None)
+    if con_actualidad:
+        kw = _gen(mod, f"Dame de 2 a 4 palabras clave para buscar noticias actuales relacionadas con esta idea de canción: «{tema or titulo}». Responde SOLO con las palabras, sin comillas.", 0.3, 20, 120).split("\n")[0].strip(" \"«».") or "tecnología"
+        fu = actualidad(kw)
+        if fu:
+            FUENTES[titulo] = fu; print(f"Actualidad ({kw}): {len(fu)} titulares reales.", flush=True)
+            hechos = "HECHOS REALES DE HOY (titulares tal como los publican los medios; úsalos solo como inspiración, convertidos en imagen o metáfora; NO añadas datos, cifras ni declaraciones que no estén aquí):\n" + "\n".join(f"- {a} ({b})" for a, b, _ in fu) + "\n"
+    secc = ("[Verse 1], [Chorus], [Verse 2], [Chorus], [Verse 3], [Outro]" if rap else "[Verse 1], [Chorus], [Verse 2], [Chorus], [Outro]") if corta else "[Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Pre-Chorus], [Chorus], [Bridge], [Chorus], [Outro]"
+    base = f"Canción ORIGINAL titulada «{titulo}», estilo {estilo}, en {leng}. PETICIÓN DEL CLIENTE (respétala: nombres, ocasión, detalles, tono): {tema or 'libre'}.\n"
+    print("Poeta 1/3 · Pensando qué quiere decir la canción y reuniendo imágenes…", flush=True)
+    plan = _gen(mod, "Eres un poeta y letrista profesional. Todavía NO escribas versos. " + base + hechos +
+        "Responde con este formato breve (máximo 250 palabras):\nCONCEPTO: qué quiere decir (una frase)\nPUNTO DE VISTA: quién habla y a quién\nIDEA DEL ESTRIBILLO: la frase gancho\nEL OYENTE SIENTE: ...\nIMÁGENES (8): objetos, lugares y gestos concretos y sensoriales, nada abstracto\nMETÁFORAS NUEVAS (5): una idea abstracta convertida en algo de la vida actual (pantallas, notificaciones, ciudad, trabajo, dinero, tiempo), con una comparación que no sea un cliché\n"
+        f"Prohibido usar: {PROHIBIDAS}.", 0.95, 600)
+    print("Poeta 2/3 · Escribiendo el borrador…", flush=True)
+    reglas = ("RAP: versos de 8 a 12 líneas de 12 a 16 sílabas, rimas internas y encadenadas, cadencia con silencios y remates; el estribillo es un hook corto." if rap else "Versos de 4 líneas cantables (6 a 10 sílabas), rima natural (consonante, asonante o interna, sin forzarla), acentos naturales del idioma.")
+    bor = _solo_letra(_gen(mod, "Eres un poeta y letrista profesional. Con este plan, escribe la letra completa.\n" + base + "PLAN:\n" + plan + "\n"
+        "REGLAS: empieza por tener algo que decir, no por rimar; la primera línea engancha; los versos cuentan una historia que avanza (no repiten el estribillo); el estribillo es corto (2 a 4 líneas), memorable, repite el título o su idea y es IGUAL cada vez; el puente trae una revelación o un giro; imágenes concretas en vez de frases profundas vacías; ningún verso de relleno; sin nombres de artistas ni marcas. "
+        + reglas + (f" GUÍA DE ESTILO: {guia}." if guia else "") + f" Prohibido: {PROHIBIDAS}. Etiquetas entre corchetes en este orden: {secc}. Devuelve SOLO la letra.", 0.9, 1500 if rap else 900))
+    if len(bor) < 60 or "[" not in bor: print("El borrador salió corto; uso el método normal.", flush=True); return letra_con_ollama(titulo, estilo, idioma, tema, corta, idioma_txt, guia, rap)
+    print("Poeta 3/3 · Editor crítico: quitando clichés y versos flojos…", flush=True)
+    ed = _solo_letra(_gen(mod, "Eres un editor literario exigente. Esta es una letra BORRADOR. Mejórala: cambia clichés y frases genéricas por imágenes concretas, elimina versos de relleno, sustituye abstracciones por escenas, comprueba que se pueda cantar con fluidez, y no fuerces rimas. "
+        f"Mantén exactamente las mismas etiquetas de sección y su orden, el estribillo igual en cada repetición y el título dentro del estribillo; no cambies la longitud más de un 10 %. Prohibido: {PROHIBIDAS}. Devuelve SOLO la letra final, sin comentarios.\n\nLETRA:\n" + bor, 0.7, 1500 if rap else 900))
+    fin = ed if ("[" in ed and 0.6 * len(bor) <= len(ed) <= 1.5 * len(bor)) else bor
+    malas = sorted({m.lower() for m in re.findall(r"\b(" + "|".join(re.escape(x.strip()) for x in PROHIBIDAS.split(",")).replace("volar", "vuel\\w+|volar") + r")\b", fin, re.I)})
+    if malas:
+        print("Poeta · Cambiando palabras gastadas:", ", ".join(malas), flush=True)
+        r2 = _solo_letra(_gen(mod, f"Reescribe SOLO los versos de esta letra que contengan estas palabras gastadas: {', '.join(malas)}. Sustitúyelas por imágenes concretas y nuevas (objetos, lugares, gestos), sin cambiar el sentido, la rima, las etiquetas ni el resto de versos. Devuelve la letra completa.\n\nLETRA:\n" + fin, 0.7, 1500 if rap else 900))
+        if "[" in r2 and 0.8 * len(fin) <= len(r2) <= 1.25 * len(fin): fin = r2
+    return fin
+
 def preguntar(txt, defecto=""):
     r = input(f"{txt}" + (f" [{defecto}]" if defecto else "") + ": ").strip()
     return r or defecto

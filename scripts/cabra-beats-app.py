@@ -241,13 +241,32 @@ def construir_caption(ids, pre, bpm, ex, inst, idioma, p):
     P.append("professional studio production, polished mix and master, rich dynamics, wide stereo image, award-winning quality")
     P.append(f"authentic {gen}" + ("" if gen.lower() in ("pop", "modern pop") else ", NOT generic pop"))
     return ". ".join(x for x in P if x)
+AJUSTES_F = os.path.join(SALIDA, "ajustes-compositor.json"); FUENTES_F = os.path.join(SALIDA, "fuentes-letras.json")
+def ajustes_leer():
+    try: return json.load(open(AJUSTES_F, encoding="utf8"))
+    except Exception: return {}
+def fuentes_guardar(titulo, fu):
+    try:
+        try: d = json.load(open(FUENTES_F, encoding="utf8"))
+        except Exception: d = {}
+        d[titulo] = [{"titular": a, "medio": b, "enlace": c} for a, b, c in fu]; json.dump(d, open(FUENTES_F, "w", encoding="utf8"), ensure_ascii=False)
+    except Exception: pass
+def fuentes_de(titulo):
+    try: return json.load(open(FUENTES_F, encoding="utf8")).get(titulo) or []
+    except Exception: return []
 def ia_letra(titulo, estilo, idioma, tema, dur, ctx=None):
     try:
         modelo(); estilo = nombres_estilos(estilo) if "|" in str(estilo) or str(estilo).lower() in CAT else estilo
         ctx = ctx or {}; ids = ctx.get("ids") or [estilo]; guia, rap = guia_letra(ids); ac = ctx.get("acento"); dtxt = DIALECTOS.get(ac) if ac and ac != "neutro" else None
         if dtxt and idioma == "es" and ac in ("British", "American", "Brazilian Portuguese", "European Portuguese from Portugal", "French", "German", "Italian"): dtxt = None
         if dtxt: tema = f"{tema} DIALECTO OBLIGATORIO: escribe con el vocabulario y las expresiones de {dtxt}.".strip()
-        return cl.letra_con_ollama(titulo, estilo, idioma, tema, dur <= 100 if not rap else True, dtxt, guia, rap)
+        aj = ajustes_leer()
+        if aj.get("poeta"):
+            l = cl.letra_poetica(titulo, estilo, idioma, tema, dur <= 100 if not rap else True, dtxt, guia, rap, bool(aj.get("actualidad")))
+            fu = cl.FUENTES.get(titulo)
+            if fu: fuentes_guardar(titulo, fu)
+            return l
+        return cl.letra_con_ollama(titulo, estilo, idioma, tema, dur <= 100 if not rap else True, dtxt, guia, rap, )
     except SystemExit as e: raise RuntimeError(msg_error(e))
 def ia_titulo_tema(estilo, idioma):
     try:
@@ -403,6 +422,8 @@ def ficha_texto(e, completa=False):
     if tec: L.append(f"Detalles: {tec}")
     if e.get("creada"): L.append(f"Creada: {e['creada']}")
     if e.get("sha256"): L.append(f"Huella digital (SHA-256): {e['sha256'][:32]}…")
+    fu = fuentes_de(e.get("titulo"))
+    if fu: L += ["Inspirada en titulares de actualidad (solo como inspiración):"] + [f"- {x['titular']}" + (f" ({x['enlace']})" if x.get("enlace") else "") for x in fu]
     L += [f"Titular de todos los derechos: {TITULAR}", "Creación asistida por IA.", "Todos los derechos reservados.", "Para usarla: hola@islandcrew.es (cita el número de licencia)."]
     return "\n".join(L) + "\n"
 
@@ -711,6 +732,12 @@ class H(BaseHTTPRequestHandler):
             except Exception: d = []
             d.append(p); json.dump(d[-30:], open(f, "w", encoding="utf8"), ensure_ascii=False, indent=1)
             return self._json({"ok": True})
+        if r == "/api/ajustes":
+            d = ajustes_leer()
+            for k in ("poeta", "actualidad"):
+                if k in p: d[k] = bool(p[k])
+            if p: json.dump(d, open(AJUSTES_F, "w", encoding="utf8"))
+            return self._json(d)
         if r == "/api/plan":
             f = os.path.join(SALIDA, "plan-crecimiento.json")
             try: d = json.load(open(f, encoding="utf8"))
