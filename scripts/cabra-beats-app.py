@@ -40,7 +40,7 @@ def trabajo_voz(j, p):
             cmd = [VOZ_PY, VOZ_SCRIPT, "cantar", "--voz", nom, "--entrada", ent, "--salida", salida_final, "--tono", str(int(p.get("tono") or 0))]
         else: raise RuntimeError("Orden desconocida.")
         upd(j, fase="voz", pc=3, msg="Empezando…")
-        pr = subprocess.Popen(cmd, cwd=RVC, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "RVC_DIR": RVC, "PYTORCH_ENABLE_MPS_FALLBACK": "1"}); ult = []
+        pr = subprocess.Popen(cmd, cwd=RVC, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "RVC_DIR": RVC, "PYTORCH_ENABLE_MPS_FALLBACK": "1", "COPYFILE_DISABLE": "1", "TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD": "1"}); ult = []
         for linea in pr.stdout:
             l = linea.strip(); ult = (ult + [l])[-12:]
             m = re.search(r"PASO (\d)/(\d)", l)
@@ -48,7 +48,10 @@ def trabajo_voz(j, p):
             elif re.search(r"\d+ ?%", l): upd(j, msg=l[-90:])
             elif re.search(r"Epoch|epoch", l): upd(j, msg="Entrenando… " + l[-80:])
             j["log"] = ult
-        if pr.wait() != 0: raise RuntimeError("Falló: " + " | ".join(x for x in ult if x)[-300:])
+        rc = pr.wait()
+        try: subprocess.run([VOZ_PY, VOZ_SCRIPT, "limpiar"], capture_output=True, timeout=120, env={**os.environ, "RVC_DIR": RVC})
+        except Exception: pass
+        if rc != 0: raise RuntimeError("Falló: " + " | ".join(x for x in ult if x)[-300:])
         if orden == "cantar" and salida_final and os.path.isfile(salida_final):
             d = lib_leer(); base = next((x for x in d if x.get("archivo") == arch), {"titulo": os.path.splitext(arch)[0], "estilo": "", "idioma": ""}); e = {k: v for k, v in base.items() if k not in ("youtube", "portada", "portada_yt", "portada_ok", "portada_v", "numero", "licencia", "pieza", "sha256", "duracion_seg")}
             e.update(archivo=os.path.basename(salida_final), titulo=(base.get("titulo") or "") + f" (voz {nombre_voz(p.get('voz'))})", creada=time.strftime("%Y-%m-%d %H:%M"), youtube=None); completar_registro(e); d.insert(0, e); lib_guardar(d)
@@ -184,6 +187,13 @@ def ia_titulo_de(idea, estilo, idioma):
         if 3 <= len(t) <= 60: return t
     except BaseException: pass
     return ""
+def norm_idioma(p):
+    """«español de Argentina» = español + acento argentino."""
+    if isinstance(p, dict) and p.get("idioma") == "es-ar":
+        p["idioma"] = "es"; p["acento"] = "Argentine Rioplatense"
+    return p
+
+
 DIALECTOS = {"Argentine Rioplatense": "español rioplatense de Argentina (vos, che, pibe, laburo, re-, quilombo; NUNCA «tú», ni jerga canaria ni de España)", "Spanish from Spain": "español de España (tú, vale, tío, guay, molar)",
              "Canarian Spanish": "español canario (mi niño, chacho, guagua, fistro, ñoño, jerga canaria natural)", "Mexican": "español mexicano (güey, chido, neta, órale, padre; nada de jerga de España)",
              "Colombian": "español colombiano (parce, bacano, chévere, qué más; nada de jerga de España)", "British": "inglés británico (mate, innit, lads)", "American": "inglés americano",
@@ -191,7 +201,7 @@ DIALECTOS = {"Argentine Rioplatense": "español rioplatense de Argentina (vos, c
 ACENTO_EN = {"Argentine Rioplatense": "Argentine Rioplatense Spanish accent with the typical 'sh' pronunciation of ll and y", "Spanish from Spain": "Castilian Spanish accent from Spain", "Canarian Spanish": "Canary Islands Spanish accent",
              "Mexican": "Mexican Spanish accent", "Colombian": "Colombian Spanish accent", "British": "British English accent", "American": "American English accent", "Italian": "Italian accent",
              "Brazilian Portuguese": "Brazilian Portuguese accent", "European Portuguese from Portugal": "European Portuguese accent", "French": "French accent", "German": "German accent"}
-IDIOMA_EN = {"es": "Spanish", "en": "English", "it": "Italian", "de": "German", "pt": "Portuguese", "fr": "French"}
+IDIOMA_EN = {"es": "Spanish", "es-ar": "Spanish", "en": "English", "it": "Italian", "de": "German", "pt": "Portuguese", "fr": "French"}
 def es_rap(ids):
     t = " ".join([(CAT.get(str(i).lower()) or {}).get("nombre", str(i)) + " " + tags_base(i, str(i).lower()) for i in ids]).lower()
     return any(k in t for k in ("hip hop", "rap", "trap", "drill", "phonk", "cloud rap", "boom bap"))
@@ -464,7 +474,7 @@ def trabajo_clip(j, p):
     except BaseException as ex: upd(j, fase="fallo", ok=False, msg=msg_error(ex))
     finally: ACTIVO["video"] = None
 def lib_ent(d, arch): return next((x for x in d if x.get("archivo") == arch), None)
-def trabajo_youtube(j, archivo, publico, clip=None):
+def trabajo_youtube(j, archivo, publico, clip=None, programar=None):
     try:
         y = yt(); ruta = os.path.join(SALIDA, os.path.basename(archivo))
         if not os.path.exists(ruta): raise RuntimeError("No encuentro ese archivo en tu biblioteca.")
@@ -478,17 +488,17 @@ def trabajo_youtube(j, archivo, publico, clip=None):
         try:
             upd(j, fase="subiendo", pc=55, msg="Subiendo a YouTube (puede tardar unos minutos)…"); tok = y.token_valido(False)
             tv = titulo_viral(e); upd(j, msg="Título para YouTube: " + tv)
-            r = y.subir(v, tv, y.con_credito(descripcion_yt(e)), tok, bool(publico))
+            r = y.subir(v, tv, y.con_credito(descripcion_yt(e)), tok, bool(publico), programar or None)
         finally:
             if v != ruta and os.path.basename(v).endswith("_yt.mp4"):
                 try: os.remove(v)
                 except OSError: pass
         real = (r.get("status") or {}).get("privacyStatus", "private"); url = f"https://studio.youtube.com/video/{r['id']}/edit"
-        reg[h] = {"archivo": os.path.basename(ruta), "id": r["id"], "url": url, "fecha": time.strftime("%Y-%m-%d %H:%M"), "privacidad": real, "programado_para": ""}; y.guardar_seguro(y.REGISTRO, reg)
+        reg[h] = {"archivo": os.path.basename(ruta), "id": r["id"], "url": url, "fecha": time.strftime("%Y-%m-%d %H:%M"), "privacidad": real, "programado_para": (r.get("status") or {}).get("publishAt") or ""}; y.guardar_seguro(y.REGISTRO, reg)
         mini_ok, mini_msg = False, "esta canción no tiene portada creada"
         if e.get("portada_yt"):
             upd(j, pc=96, msg="Poniendo la portada como miniatura del vídeo…"); mini_ok, mini_msg = y.miniatura_jpg(r["id"], os.path.join(SALIDA, e["portada_yt"]), tok)
-        e["youtube"] = {"url": url, "estado": real, "miniatura": bool(mini_ok)}; d = [x for x in d if x.get("archivo") != e["archivo"]]; d.insert(0, e); lib_guardar(d)
+        e["youtube"] = {"url": url, "estado": real, "miniatura": bool(mini_ok), "programado_para": (r.get("status") or {}).get("publishAt") or ""}; d = [x for x in d if x.get("archivo") != e["archivo"]]; d.insert(0, e); lib_guardar(d)
         nota_m = " · Miniatura: tu portada ✔" if mini_ok else (f" · Miniatura NO puesta ({mini_msg})" if e.get("portada_yt") else " · Sin portada: YouTube usará un fotograma como miniatura")
         upd(j, fase="listo", pc=100, ok=True, msg=("Publicada" if real == "public" else "Subida como PRIVADA (revísala y publícala en YouTube Studio)") + nota_m + ": " + url, res=url)
     except BaseException as ex: upd(j, fase="fallo", ok=False, msg=msg_error(ex))
@@ -558,6 +568,10 @@ class H(BaseHTTPRequestHandler):
         if not self._ok_host(): return self._json({"error": "no"}, 403)
         u = urlparse(self.path); q = parse_qs(u.query)
         if u.path == "/": b = open(os.path.join(AQUI, "cabra-beats-app.html"), encoding="utf8").read().replace("__TOKEN__", TOKEN).replace("__TIPOS__", TIPOS_JSON).replace("__CLIPOPS__", json.dumps(CLIPOPS, ensure_ascii=False)).replace("__ESTILOS__", json.dumps(grupos_estilos(), ensure_ascii=False), 1).replace("__IDIOMAS__", json.dumps(IDIOMAS, ensure_ascii=False), 1).replace("__ANIMOS__", json.dumps(ANIMOS), 1).replace("__INSTR__", json.dumps(INSTR), 1).replace("__TEMAS__", json.dumps(TEMAS, ensure_ascii=False), 1).encode(); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if u.path in ("/img/cabra-hero.jpg", "/img/cabra-recorte.png"):
+            p = os.path.join(AQUI, os.path.basename(u.path))
+            if os.path.exists(p): return self._fichero(p, "image/jpeg" if p.endswith(".jpg") else "image/png")
+            return self._json({}, 404)
         if u.path == "/logo.png":
             p = os.path.join(AQUI, "cabra-beats-logo.png")
             if not os.path.exists(p): p = os.path.join(RAIZ, "public", "images", "icon-512.png")
@@ -584,6 +598,7 @@ class H(BaseHTTPRequestHandler):
         if not self._ok_host() or self.headers.get("x-cb") != TOKEN: return self._json({"error": "sin permiso"}, 403)
         try: p = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         except Exception: p = {}
+        norm_idioma(p)
         r = urlparse(self.path).path
         if r == "/api/azar": return self._json(azar(bool(p.get("letra", True))))
         if r == "/api/ia":
@@ -629,7 +644,7 @@ class H(BaseHTTPRequestHandler):
             with JLOCK:
                 if ACTIVO["yt"]: return self._json({"id": ACTIVO["yt"], "ya": True})
                 j = nuevo_job("youtube"); ACTIVO["yt"] = j["id"]
-            threading.Thread(target=trabajo_youtube, args=(j, p.get("archivo") or "", p.get("publico"), p.get("clip")), daemon=True).start(); return self._json({"id": j["id"]})
+            threading.Thread(target=trabajo_youtube, args=(j, p.get("archivo") or "", p.get("publico"), p.get("clip"), p.get("programar")), daemon=True).start(); return self._json({"id": j["id"]})
         if r == "/api/conectar-youtube":
             def con():
                 try: yt().token_valido(True, True)

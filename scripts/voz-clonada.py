@@ -6,8 +6,77 @@ import re
 import os, sys, json, glob, shutil, subprocess, argparse, time, random, urllib.request
 
 RVC = os.environ.get("RVC_DIR") or "/Volumes/T5 EVO/IslandCrewAI/herramientas/RVC-WebUI-MacOS"
+
+
+def limpiar_basura():
+    """Los discos externos (T5 EVO) crean copias «._archivo.py» que rompen librerías como fairseq. Se borran antes de usar la voz."""
+    n = 0
+    for base, ds, fs in os.walk(RVC):
+        for f in fs:
+            if f.startswith("._"):
+                try: os.remove(os.path.join(base, f)); n += 1
+                except OSError: pass
+    # Segunda defensa: fairseq importa todo .py que no empiece por «_»; hacemos que también ignore los que empiezan por «.»
+    for base in glob.glob(os.path.join(RVC, ".venv", "lib", "python*", "site-packages", "fairseq")):
+        for r, ds, fs in os.walk(base):
+            if "__init__.py" in fs:
+                f = os.path.join(r, "__init__.py")
+                try:
+                    t = open(f, encoding="utf8").read()
+                    t2 = t.replace('not file.startswith("_")', 'not file.startswith(("_", "."))').replace('not file.startswith("_")'.replace('"', "'"), "not file.startswith(('_', '.'))")
+                    if t2 != t: open(f, "w", encoding="utf8").write(t2)
+                except Exception: pass
+    # Tercera defensa: esta versión de RVC nombra los trozos con la ruta completa y falla; se corrige para que use un nombre limpio
+    pp = os.path.join(RVC, "infer", "modules", "train", "preprocess.py")
+    try:
+        t = open(pp, encoding="utf8").read()
+        if "self.norm_write(tmp_audio, path, idx1)" in t:
+            t = t.replace("self.norm_write(tmp_audio, path, idx1)", "self.norm_write(tmp_audio, __import__('re').sub(r'[^A-Za-z0-9_-]', '_', os.path.splitext(os.path.basename(path))[0]), idx1)")
+            open(pp, "w", encoding="utf8").write(t)
+    except Exception: pass
+    # Cuarta defensa: el medidor de tono (RMVPE) de esta versión de RVC viene roto (un modelo de juguete que no coincide con el archivo). Se restituye el real.
+    rp = os.path.join(RVC, "rvc", "f0", "rmvpe.py")
+    try:
+        t = open(rp, encoding="utf8").read()
+        if "nn.Sequential(" in t and "class RMVPE(nn.Module):" in t:
+            ini = t.index("class RMVPE(nn.Module):"); fin = t.index("    def compute_f0(", ini)
+            nuevo = '''class RMVPE(F0Predictor):
+    def __init__(self, model_path, device="cpu", is_half=True, use_jit=False):
+        from .e2e import E2E
+        super().__init__(160, 30, 8000, 16000, device)
+        self.is_half = is_half
+        if not os.path.exists(model_path):
+            raise FileNotFoundError(f"Model file not found: {model_path}")
+        self.mel_extractor = MelSpectrogram(is_half, 128, 16000, 1024, 160, None, 30, 8000).to(device)
+        model = E2E(4, 1, (2, 2))
+        model.load_state_dict(torch.load(model_path, map_location="cpu", weights_only=False))
+        model.eval()
+        if is_half:
+            model = model.half()
+        self.model = model.to(device)
+        cents_mapping = 20 * np.arange(360) + 1997.3794084376191
+        self.cents_mapping = np.pad(cents_mapping, (4, 4))
+
+'''
+            open(rp, "w", encoding="utf8").write(t[:ini] + nuevo + t[fin:])
+    except Exception: pass
+    return n
 HF = "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/"
 MODELOS = {"assets/hubert/hubert_base.pt": "hubert_base.pt", "assets/rmvpe/rmvpe.pt": "rmvpe.pt", "assets/pretrained_v2/f0G40k.pth": "pretrained_v2/f0G40k.pth", "assets/pretrained_v2/f0D40k.pth": "pretrained_v2/f0D40k.pth"}
+def asegurar_deps():
+    """Instala solo lo que falte en la herramienta de voz (p. ej. onnxruntime para medir el tono)."""
+    try:  # variables de la herramienta (rutas de modelos); algunos pasos no las cargan solos
+        for ln in open(os.path.join(RVC, ".env"), encoding="utf8"):
+            if "=" in ln and not ln.lstrip().startswith("#"):
+                k, v = [x.strip() for x in ln.split("=", 1)]
+                if k: os.environ.setdefault(k, v)
+    except OSError: pass
+    for mod, pip in (("onnxruntime", "onnxruntime"), ("pybase16384", "pybase16384")):
+        try: __import__(mod)
+        except ImportError:
+            print("Instalando", pip, "…", flush=True); subprocess.run([sys.executable, "-m", "pip", "install", pip], check=False)
+
+
 def p(*a): print(*a, flush=True)
 
 def estado():
@@ -38,10 +107,12 @@ def modelos():
     p("Modelos base listos.")
 
 def correr(cmd, **kw):
+    limpiar_basura(); os.environ["COPYFILE_DISABLE"] = "1"; os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
     p("▶", " ".join(cmd)[:200]); r = subprocess.run(cmd, cwd=RVC, **kw)
     if r.returncode != 0: sys.exit(f"Falló un paso (código {r.returncode}). Mira el mensaje de arriba.")
 
 def entrenar(nombre, audios, epocas, sr="40k"):
+    asegurar_deps(); limpiar_basura(); os.environ["COPYFILE_DISABLE"] = "1"; os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
     if not os.path.isdir(audios) or not [f for f in os.listdir(audios) if f.lower().endswith((".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aiff", ".aif"))]: sys.exit("No encuentro grabaciones en esa carpeta.")
     for rel in MODELOS:
         if not os.path.isfile(os.path.join(RVC, rel)): sys.exit("Faltan los modelos base. Pulsa «Descargar modelos de voz» primero.")
@@ -53,7 +124,7 @@ def entrenar(nombre, audios, epocas, sr="40k"):
     p("PASO 3/5 · Aprendiendo el timbre de tu voz"); correr([py, "infer/modules/train/extract_feature_print.py", dev, "1", "0", "0", logs, "v2", "False"], env=env)
     p("PASO 4/5 · Entrenando el modelo (es la parte larga)")
     gt = os.path.join(logs, "0_gt_wavs"); fe = os.path.join(logs, "3_feature768"); f0 = os.path.join(logs, "2a_f0"); f0n = os.path.join(logs, "2b-f0nsf")
-    nm = lambda d: {n.split(".")[0] for n in os.listdir(d)}
+    limpiar_basura(); nm = lambda d: {n.split(".")[0] for n in os.listdir(d) if not n.startswith(".")}
     names = nm(gt) & nm(fe) & nm(f0) & nm(f0n)
     if not names: sys.exit("No se pudo preparar ninguna grabación. Usa audios más largos y claros (WAV o MP3).")
     lines = [f"{gt}/{n}.wav|{fe}/{n}.npy|{f0}/{n}.wav.npy|{f0n}/{n}.wav.npy|0" for n in names]; random.shuffle(lines); open(os.path.join(logs, "filelist.txt"), "w").write("\n".join(lines))
@@ -64,7 +135,7 @@ def entrenar(nombre, audios, epocas, sr="40k"):
     correr([py, "infer/modules/train/train.py", "-e", exp, "-sr", "40k", "-f0", "1", "-bs", "4", "-te", str(epocas), "-se", "10", "-pg", "assets/pretrained_v2/f0G40k.pth", "-pd", "assets/pretrained_v2/f0D40k.pth", "-l", "1", "-c", "0", "-sw", "1", "-v", "v2", "-a", "Island Crew"], env=env)
     p("PASO 5/5 · Creando el índice de tu voz")
     import numpy as np, faiss
-    arr = np.concatenate([np.load(os.path.join(fe, n)) for n in sorted(os.listdir(fe))], 0); rng = np.arange(arr.shape[0]); np.random.shuffle(rng); arr = arr[rng]
+    arr = np.concatenate([np.load(os.path.join(fe, n)) for n in sorted(os.listdir(fe)) if not n.startswith(".")], 0); rng = np.arange(arr.shape[0]); np.random.shuffle(rng); arr = arr[rng]
     nivf = max(1, min(int(16 * np.sqrt(arr.shape[0])), arr.shape[0] // 39)); idx = faiss.index_factory(768, f"IVF{nivf},Flat"); idx.train(arr)
     for i in range(0, arr.shape[0], 8192): idx.add(arr[i:i + 8192])
     os.makedirs(os.path.join(RVC, "assets/indices"), exist_ok=True); faiss.write_index(idx, os.path.join(RVC, "assets/indices", f"{exp}.index"))
@@ -72,6 +143,7 @@ def entrenar(nombre, audios, epocas, sr="40k"):
     p("LISTO. Tu voz «" + exp + "» está creada." if os.path.isfile(peso) else "El entrenamiento terminó pero no encuentro el modelo final; revisa los pasos de arriba.")
 
 def cantar(voz, entrada, salida, tono=0):
+    asegurar_deps(); limpiar_basura(); os.environ["COPYFILE_DISABLE"] = "1"; os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
     if not os.path.isfile(os.path.join(RVC, "assets/weights", voz + ".pth")): sys.exit("Esa voz todavía no está entrenada.")
     if shutil.which("ffmpeg") is None: sys.exit("Falta ffmpeg.")
     import tempfile; tmp = tempfile.mkdtemp(prefix="vc-")
@@ -92,9 +164,10 @@ def cantar(voz, entrada, salida, tono=0):
     p("LISTO:", salida)
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("orden", choices=["estado", "modelos", "entrenar", "cantar"]); ap.add_argument("--nombre"); ap.add_argument("--audios"); ap.add_argument("--epocas", type=int, default=120)
+    ap = argparse.ArgumentParser(); ap.add_argument("orden", choices=["estado", "modelos", "entrenar", "cantar", "limpiar"]); ap.add_argument("--nombre"); ap.add_argument("--audios"); ap.add_argument("--epocas", type=int, default=120)
     ap.add_argument("--voz"); ap.add_argument("--entrada"); ap.add_argument("--salida"); ap.add_argument("--tono", type=int, default=0); a = ap.parse_args()
     if a.orden == "estado": estado()
     elif a.orden == "modelos": modelos()
     elif a.orden == "entrenar": entrenar(re.sub(r"[^A-Za-z0-9_-]", "", a.nombre or "mivoz") if (re := re) else a.nombre, a.audios, a.epocas)
+    elif a.orden == "limpiar": p("limpiados:", limpiar_basura())
     else: cantar(a.voz, a.entrada, a.salida, a.tono)

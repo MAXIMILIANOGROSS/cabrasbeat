@@ -27,7 +27,7 @@ ESTILOS = {
     "latino": "latino tropical, percusión, metales, ritmo de baile, voz alegre",
     "timple": "folk canario, timple, guitarra, ritmo isleño, voz cálida",
 }
-IDIOMAS = {"es": "español de España (puedes usar jerga canaria)", "en": "inglés", "it": "italiano", "de": "alemán", "pt": "portugués", "fr": "francés"}
+IDIOMAS = {"es": "español de España (puedes usar jerga canaria)", "es-ar": "español de Argentina (rioplatense: vos, che, pibe)", "en": "inglés", "it": "italiano", "de": "alemán", "pt": "portugués", "fr": "francés"}
 
 def vivo(url):
     try: u.urlopen(url, timeout=3); return True

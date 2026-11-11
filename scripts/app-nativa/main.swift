@@ -15,12 +15,12 @@ func puerto() -> Int? {
     return p
 }
 
-class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate {
+class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate {
     var win: NSWindow!; var web: WKWebView!
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.regular)
         let cfg = WKWebViewConfiguration(); cfg.mediaTypesRequiringUserActionForPlayback = []
-        web = WKWebView(frame: .zero, configuration: cfg); web.uiDelegate = self
+        web = WKWebView(frame: .zero, configuration: cfg); web.uiDelegate = self; web.navigationDelegate = self
         win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 860), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         win.title = "Cabra Beats"; win.contentView = web; win.delegate = self; win.center(); win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -46,6 +46,19 @@ class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate {
         let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false; panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.message = "Elige tu foto"; panel.prompt = "Elegir"
         panel.beginSheetModal(for: win) { r in completionHandler(r == .OK ? panel.urls : nil) }
+    }
+    @available(macOS 12.0, *)
+    func webView(_ w: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(origin.host == "127.0.0.1" ? .grant : .deny)
+    }
+    // Los enlaces externos (YouTube, etc.) se abren en tu navegador, no dentro de la ventana
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url { NSWorkspace.shared.open(u) }
+        return nil
+    }
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let u = a.request.url, a.navigationType == .linkActivated, let h = u.host, h != "127.0.0.1" { NSWorkspace.shared.open(u); decisionHandler(.cancel); return }
+        decisionHandler(.allow)
     }
     func windowWillClose(_ n: Notification) {
         sh("python3 '\(raiz)/scripts/cabra-beats-app.py' --parar", espera: true); NSApp.terminate(nil)
