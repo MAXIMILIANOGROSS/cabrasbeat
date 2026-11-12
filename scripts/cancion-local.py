@@ -397,7 +397,7 @@ def letra_gemini(titulo, estilo, idioma, tema, corta, leng, guia, rap, hechos):
             except Exception as ex: res[k] = None; return
             if "[" in l and len(l) >= 60 and etiquetas[-1].lower() in l.lower(): res[k] = l; return
         res[k] = None
-    res = {}; ths = [threading.Thread(target=una, args=(res, k), daemon=True) for k in (0, 1)]
+    res = {}; ths = [threading.Thread(target=una, args=(res, k), daemon=True) for k in ((0,) if rap else (0, 1))]
     [x.start() for x in ths]; [x.join(240) for x in ths]
     cand = [x for x in (res.get(0), res.get(1)) if x]
     if not cand: raise RuntimeError("letra incompleta")

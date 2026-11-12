@@ -324,7 +324,7 @@ def ia_letra(titulo, estilo, idioma, tema, dur, ctx=None):
         if dtxt and idioma == "es" and ac in ("British", "American", "Brazilian Portuguese", "European Portuguese from Portugal", "French", "German", "Italian"): dtxt = None
         if dtxt: tema = f"{tema} DIALECTO OBLIGATORIO: escribe con el vocabulario y las expresiones de {dtxt}.".strip()
         aj = ajustes_leer(); os.environ["CB_POETA_NUBE"] = "0" if aj.get("poeta_nube") is False else "1"
-        if aj.get("poeta"):
+        if aj.get("poeta") or (aj.get("poeta_nube") is not False and cl._clave_gemini()):
             l = cl.letra_poetica(titulo, estilo, idioma, tema, dur <= 100 if not rap else True, dtxt, guia, rap, bool(aj.get("actualidad")))
             fu = cl.FUENTES.get(titulo)
             if fu: fuentes_guardar(titulo, fu)
