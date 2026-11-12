@@ -2,7 +2,7 @@
 """CABRA BEATS PERSONAL · programa propio para crear música en tu Mac, sin la web, sin Vercel y sin abrir direcciones.
 Motor de música (ACE-Step) + letras con IA local (Ollama) + biblioteca + subida a YouTube desde el Mac. Se abre en su propia ventana.
 Uso: python3 scripts/cabra-beats-app.py   ·   Parar: python3 scripts/cabra-beats-app.py --parar"""
-import datetime, glob, hashlib, os, sys, json, time, threading, random, re, shutil, subprocess, importlib.util, secrets, socket
+import tempfile, datetime, glob, hashlib, os, sys, json, time, threading, random, re, shutil, subprocess, importlib.util, secrets, socket
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import urllib.request as ur
@@ -342,7 +342,7 @@ def limpiar_temporales(edad_s=1200, todo=False):
 def ia_letra(titulo, estilo, idioma, tema, dur, ctx=None):
     try:
         modelo(); estilo = nombres_estilos(estilo) if "|" in str(estilo) or str(estilo).lower() in CAT else estilo
-        ctx = ctx or {}; ids = ctx.get("ids") or [estilo]; guia, rap = guia_letra(ids); ac = ctx.get("acento"); dtxt = DIALECTOS.get(ac) if ac and ac != "neutro" else None
+        ctx = ctx or {}; ids = ctx.get("ids") or [estilo]; guia, rap = guia_letra(ids); rap = rap or FORZAR_RAP["on"]; guia = guia if not FORZAR_RAP["on"] else (guia + " Se recitará en voz alta con flow rítmico: versos con ritmo marcado y rimas."); ac = ctx.get("acento"); dtxt = DIALECTOS.get(ac) if ac and ac != "neutro" else None
         if dtxt and idioma == "es" and ac in ("British", "American", "Brazilian Portuguese", "European Portuguese from Portugal", "French", "German", "Italian"): dtxt = None
         if dtxt: tema = f"{tema} DIALECTO OBLIGATORIO: escribe con el vocabulario y las expresiones de {dtxt}.".strip()
         aj = ajustes_leer(); os.environ["CB_POETA_NUBE"] = "0" if aj.get("poeta_nube") is False else "1"
@@ -401,11 +401,19 @@ def grupos_estilos():
     g = {}
     for k, v in CAT.items(): g.setdefault(v["familia"], []).append([k, v["nombre"]])
     return {f: sorted(l, key=lambda x: x[1].lower()) for f, l in sorted(g.items())}
+_GV = {}
+def gvoz():
+    if "m" not in _GV: _GV["m"] = _cargar("gv", "voz-gemini.py")
+    return _GV["m"]
+FORZAR_RAP = {"on": False}
 def trabajo_crear(j, p):
     try:
         titulo = (p.get("titulo") or "").strip(); ids_est = lista_estilos(p); estilo_in = ids_est[0]; estilo_id = estilo_in.lower()
         _nom = " + ".join((CAT.get(i.lower()) or {}).get("nombre", i) for i in ids_est); _fam = (CAT.get(estilo_id) or {}).get("familia", "Pop")
         idioma = p.get("idioma") or "es"; tema = p.get("tema") or ""; es_jingle = p.get("formato") in ("jingle", "anuncio"); dur = min(240, max(20, int(p.get("duracion") or 120))); bpm = int(p.get("bpm") or 0); n = min(3, max(1, int(p.get("n") or 1))); inst = bool(p.get("instrumental"))
+        vg = (p.get("voz_motor") == "gemini") and not inst
+        if vg and not gvoz().clave(): raise RuntimeError("Para la voz de Gemini hace falta la clave gratuita de Gemini (GEMINI_API_KEY en el proyecto).")
+        FORZAR_RAP["on"] = bool(vg)
         letra = "[Instrumental]" if inst else (p.get("letra") or "").strip()
         if letra and not inst and es_borrador(letra):  # lo escrito es una idea/petición, no una letra: la IA compone la canción a partir de ella
             tema = (letra + " " + tema).strip(); letra = ""
@@ -427,6 +435,11 @@ def trabajo_crear(j, p):
             if i > 0 and not inst and not letra_manual:
                 upd(j, fase="letra", msg=f"Escribiendo una letra nueva para la versión {i+1}…"); letra = letra_unica(titulo, _nom, idioma, tema, dur, None, {"ids": ids_est, "acento": p.get("acento")}); j["letra"] = letra
             if not inst: registrar_letra(titulo, letra)
+            plan_vg = None; dur_i = dur
+            if vg:
+                upd(j, fase="voz", pc=7, msg="Gemini graba la voz con el acento elegido…")
+                plan_vg = gvoz().preparar(letra, p.get("voz_gemini") or "Puck", p.get("acento"), bpm or 92, os.path.join(tempfile.gettempdir(), "cb-vg-" + str(int(time.time()))), lambda m: upd(j, msg=m))
+                bpm = plan_vg["bpm"]; dur_i = plan_vg["duracion"]
             base = 8 + i * (90 / n); ancho = 90 / n
             def hook(tid, meta, fase, pc, msg="", bib=None, base=base, ancho=ancho): upd(j, fase="generando", pc=int(min(97, base + ancho * (max(0, pc) / 100))), msg=(msg or "Generando…") + (f" · versión {i+1}/{n}" if n > 1 else ""))
             fm.progreso = hook
@@ -440,7 +453,7 @@ def trabajo_crear(j, p):
             if p.get("energia"): ex.append(p["energia"] + " energy")
             if es_jingle and not bpm: bpm = random.choice([100, 104, 108, 112, 118])
             JPRE = "advertising jingle, catchy memorable hook, polished professional studio production, bright clear lead vocal, tight arrangement, strong rhythmic groove, major key, radio-ready" if es_jingle else ""
-            pet = {"prompt": caption_final(ids_est, JPRE, bpm, ex, inst, idioma, p, letra, _nom), "lyrics": letra_cantada(letra, p, idioma), "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
+            pet = {"prompt": caption_final(ids_est, JPRE, bpm, ex, inst or vg, idioma, p, letra, _nom) + (". instrumental beat with a clear pocket and space for a rapper, no vocals, no sung voice" if vg else ""), "lyrics": ("[Instrumental]" if vg else letra_cantada(letra, p, idioma)), "vocal_language": idioma, "audio_duration": dur_i, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
                    "meta": {"titulo": titulo if n == 1 else f"{titulo} (v{i+1})", "estilo": re.sub(r"[^a-z0-9-]+", "-", estilo_id)[:30] or "libre", "formato": (p.get("formato") if es_jingle else "cancion"), "idioma": idioma, "marca": ""}}
             if _mkey: pet["key_scale"] = _mkey
             elif p.get("tono"): pet["key_scale"] = p["tono"]
@@ -450,13 +463,21 @@ def trabajo_crear(j, p):
             try: ok = fm.generar(pet, f"{i+1}/{n}")
             except SystemExit as e: raise RuntimeError(msg_error(e))
             if not ok: raise RuntimeError("El motor de música devolvió un error. Mira ~/IslandCrewAI/acestep.log")
-            ruta = fm.ULTIMA_RUTA; cl.salida(ruta, tit_v, estilo_vis, idioma)
+            ruta = fm.ULTIMA_RUTA
+            if vg and plan_vg:
+                upd(j, fase="voz", pc=94, msg="Mezclando la voz de Gemini con la base (ajustando cada estrofa al ritmo)…")
+                base_i = ruta[:-4] + "-base.wav"; shutil.move(ruta, base_i); r_m = gvoz().mezclar(plan_vg, base_i, ruta, VOZ_PY)
+                upd(j, msg=f"Voz mezclada: {r_m['estrofas']} de {r_m['de']} estrofas a {r_m['bpm']} BPM.")
+                try: os.remove(base_i)
+                except OSError: pass
+                shutil.rmtree(plan_vg["carpeta"], ignore_errors=True)
+            cl.salida(ruta, tit_v, estilo_vis, idioma)
             mp3 = ruta[:-4] + ".mp3"; fin = mp3 if os.path.exists(mp3) else ruta; arch = os.path.basename(fin)
             num, ico, icl = siguiente_numero(); dseg = duracion_seg(fin); sha = huella_sha(fin)
             datos = {"pieza": num, "numero": ico, "licencia": icl, "duracion_seg": dseg, "sha256": sha}
             try: open(ruta[:-4] + "-ficha.txt", "w", encoding="utf8").write(ficha_texto({"titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%d/%m/%Y %H:%M"), "letra": "", **datos}, completa=True))
             except OSError: pass
-            d = lib_leer(); d.insert(0, {"archivo": arch, "titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%Y-%m-%d %H:%M"), "letra": letra, "youtube": None, "familia": _fam, "estilos": ids_est, **datos, **({"tipo": "jingle", "negocio": p.get("negocio")} if es_jingle else {}), "ops": {k: p.get(k) for k in ("tono", "modo", "compas", "bpm", "voz", "acento", "animo", "instrumentos", "energia", "tema", "duracion") if p.get(k)}}); lib_guardar(d); hechas.append(arch)
+            d = lib_leer(); d.insert(0, {"archivo": arch, "titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%Y-%m-%d %H:%M"), "letra": letra, "youtube": None, "familia": _fam, "estilos": ids_est, **datos, **({"tipo": "jingle", "negocio": p.get("negocio")} if es_jingle else {}), "ops": {k: p.get(k) for k in ("voz_motor", "voz_gemini", "tono", "modo", "compas", "bpm", "voz", "acento", "animo", "instrumentos", "energia", "tema", "duracion") if p.get(k)}}); lib_guardar(d); hechas.append(arch)
         vc = nombre_voz(p.get("voz_clon")) if p.get("voz_clon") else ""
         if vc and hechas and not inst:
             for q, arch_h in enumerate(list(hechas)):
