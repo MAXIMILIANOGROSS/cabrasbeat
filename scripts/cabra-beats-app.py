@@ -209,7 +209,7 @@ ACENTO_EN = {"Argentine Rioplatense": "Argentine Rioplatense Spanish accent with
 IDIOMA_EN = {"es": "Spanish", "es-ar": "Spanish", "en": "English", "it": "Italian", "de": "German", "pt": "Portuguese", "fr": "French"}
 def es_rap(ids):
     t = " ".join([(CAT.get(str(i).lower()) or {}).get("nombre", str(i)) + " " + tags_base(i, str(i).lower()) for i in ids]).lower()
-    return any(k in t for k in ("hip hop", "rap", "trap", "drill", "phonk", "cloud rap", "boom bap"))
+    return any(k in t for k in ("hip hop", "rap", "trap", "drill", "phonk", "cloud rap", "boom bap", "g-funk", "old school", "golden age", "crunk", "dirty south", "turntabl", "sample-based"))
 GUIAS_FAM = {"Urbano y hip hop": "flow urbano, ritmo marcado, personalidad y actitud; frases con pegada rítmica", "Latino y tropical": "ritmo bailable, frases cortas con pegada rítmica, coros fáciles de corear, sabor y picardía",
              "Rock": "actitud, imágenes potentes, estribillo coreable tipo himno", "Electrónica": "pocas palabras, frases repetitivas e hipnóticas pensadas para un drop", "Raíces y folk": "narrativa con imágenes del paisaje y la gente, sencillez poética",
              "Reggae y mundo": "mensaje positivo, ritmo relajado, frases repetidas tipo mantra", "Jazz, soul y funk": "elegancia y swing, emoción en cada frase, vocabulario sofisticado", "Cine, clásica y ambiente": "poética, minimalista y evocadora"}
