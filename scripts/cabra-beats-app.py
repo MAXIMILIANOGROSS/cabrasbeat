@@ -199,11 +199,11 @@ def norm_idioma(p):
     return p
 
 
-DIALECTOS = {"Argentine Rioplatense": "español rioplatense de Argentina (vos, che, pibe, laburo, re-, quilombo; NUNCA «tú», ni jerga canaria ni de España)", "Spanish from Spain": "español de España (tú, vale, tío, guay, molar)",
+DIALECTOS = {"Argentine Rioplatense": "español rioplatense de Argentina (Buenos Aires): VOSEO verbal completo (vos tenés, querés, sabés, sos, mirá, venite, dale, decime), lunfardo natural y variado (laburo, guita, mina, pibe, chabón, bondi, birra, morfar, mango, gamba, posta, piola, copado, boliche, bardo, fiaca, quilombo, re- como intensificador), «che» solo de vez en cuando; giros y modismos porteños reales; NUNCA «tú», ni «guagua», ni expresiones de España, Canarias ni México", "Spanish from Spain": "español de España (tú, vale, tío, guay, molar)",
              "Canarian Spanish": "español canario (mi niño, chacho, guagua, fistro, ñoño, jerga canaria natural)", "Mexican": "español mexicano (güey, chido, neta, órale, padre; nada de jerga de España)",
              "Colombian": "español colombiano (parce, bacano, chévere, qué más; nada de jerga de España)", "British": "inglés británico (mate, innit, lads)", "American": "inglés americano",
              "Brazilian Portuguese": "português do Brasil", "European Portuguese from Portugal": "português de Portugal", "French": "français", "German": "Deutsch", "Italian": "italiano"}
-ACENTO_EN = {"Argentine Rioplatense": "Argentine Rioplatense Spanish accent with the typical 'sh' pronunciation of ll and y", "Spanish from Spain": "Castilian Spanish accent from Spain", "Canarian Spanish": "Canary Islands Spanish accent",
+ACENTO_EN = {"Argentine Rioplatense": "strong Buenos Aires porteño Rioplatense Spanish accent, 'sh' sound for ll and y, aspirated s, Italian-influenced sing-song intonation, clearly NOT Mexican, NOT Castilian and NOT neutral Latin American", "Spanish from Spain": "Castilian Spanish accent from Spain", "Canarian Spanish": "Canary Islands Spanish accent",
              "Mexican": "Mexican Spanish accent", "Colombian": "Colombian Spanish accent", "British": "British English accent", "American": "American English accent", "Italian": "Italian accent",
              "Brazilian Portuguese": "Brazilian Portuguese accent", "European Portuguese from Portugal": "European Portuguese accent", "French": "French accent", "German": "German accent"}
 IDIOMA_EN = {"es": "Spanish", "es-ar": "Spanish", "en": "English", "it": "Italian", "de": "German", "pt": "Portuguese", "fr": "French"}
@@ -227,6 +227,18 @@ def voz_caption(ids, p, rap):
     if rap and p.get("voz") in (None, "", "auto", "hombre", "rap"): return "male rap vocals, rhythmic rap flow with a sung hook"
     if rap and p.get("voz") == "mujer": return "female rap vocals, rhythmic flow with a sung hook"
     return ", ".join(x for x in [sexo, gen] if x)
+def fon_arg(l):
+    """Escribe la letra CANTADA como suena en Buenos Aires (ll/y → sh) para que el motor de música marque el acento. La letra mostrada y guardada no cambia."""
+    out = []
+    for ln in str(l or "").splitlines():
+        if ln.strip().startswith("["): out.append(ln); continue
+        x = re.sub(r"ll", "sh", ln); x = re.sub(r"Ll|LL", "Sh", x)
+        x = re.sub(r"(?<=[aeiouáéíóú])y(?=[aeiouáéíóú])", "sh", x); x = re.sub(r"\by(?=[aeiouáéíóú])", "sh", x); x = re.sub(r"\bY(?=[aeiouáéíóú])", "Sh", x)
+        out.append(x)
+    return "\n".join(out)
+def letra_cantada(letra, p, idioma):
+    if idioma == "es" and (p.get("acento") or "") == "Argentine Rioplatense" and p.get("acento_fon", True) is not False and letra and "[instrumental]" not in str(letra).lower(): return fon_arg(letra)
+    return letra
 def construir_caption(ids, pre, bpm, ex, inst, idioma, p):
     """Prompt para el motor de música: en inglés, con el género mandando, voz y acento concretos y calidad de estudio."""
     t0 = tags_base(ids[0], str(ids[0]).lower()); gen = t0.split(",")[0].strip(); rap = es_rap(ids); P = []
@@ -416,7 +428,7 @@ def trabajo_crear(j, p):
             if p.get("energia"): ex.append(p["energia"] + " energy")
             if es_jingle and not bpm: bpm = random.choice([100, 104, 108, 112, 118])
             JPRE = "advertising jingle, catchy memorable hook, polished professional studio production, bright clear lead vocal, tight arrangement, strong rhythmic groove, major key, radio-ready" if es_jingle else ""
-            pet = {"prompt": caption_final(ids_est, JPRE, bpm, ex, inst, idioma, p, letra, _nom), "lyrics": letra, "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
+            pet = {"prompt": caption_final(ids_est, JPRE, bpm, ex, inst, idioma, p, letra, _nom), "lyrics": letra_cantada(letra, p, idioma), "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
                    "meta": {"titulo": titulo if n == 1 else f"{titulo} (v{i+1})", "estilo": re.sub(r"[^a-z0-9-]+", "-", estilo_id)[:30] or "libre", "formato": (p.get("formato") if es_jingle else "cancion"), "idioma": idioma, "marca": ""}}
             if p.get("tono"): pet["key_scale"] = p["tono"]
             if p.get("compas"): pet["time_signature"] = p["compas"].split("/")[0]
