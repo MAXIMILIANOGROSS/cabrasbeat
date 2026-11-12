@@ -239,6 +239,16 @@ def fon_arg(l):
 def letra_cantada(letra, p, idioma):
     if idioma == "es" and (p.get("acento") or "") == "Argentine Rioplatense" and p.get("acento_fon", True) is not False and letra and "[instrumental]" not in str(letra).lower(): return fon_arg(letra)
     return letra
+MODOS_EN = {"major": ("Ionian (major scale)", "major"), "natural minor": ("Aeolian (natural minor scale)", "minor"), "harmonic minor": ("harmonic minor scale with raised 7th, dramatic", "minor"), "melodic minor": ("melodic minor scale, jazzy and smooth", "minor"),
+            "dorian": ("Dorian mode, minor with raised 6th, soulful and groovy", "minor"), "phrygian": ("Phrygian mode, minor with flat 2nd, dark and Spanish-tinged", "minor"), "lydian": ("Lydian mode, major with raised 4th, dreamy and bright", "major"),
+            "mixolydian": ("Mixolydian mode, major with flat 7th, bluesy and rock", "major"), "locrian": ("Locrian mode, tense and unstable", "minor"), "major pentatonic": ("major pentatonic scale, open and folk-like", "major"),
+            "minor pentatonic": ("minor pentatonic scale, raw and bluesy", "minor"), "blues": ("blues scale with blue notes", "minor"), "phrygian dominant": ("Phrygian dominant scale, flamenco, Spanish", "minor"),
+            "double harmonic": ("double harmonic scale, Arabic and Eastern flavor", "minor"), "whole tone": ("whole tone scale, floating and dreamlike", "major")}
+def texto_modo(p):
+    m = MODOS_EN.get(p.get("modo") or "")
+    if not m: return None, None
+    raiz = (p.get("tono") or "").split(" ")[0]
+    return (f"{raiz + ' ' if raiz else ''}{m[0]}", (f"{raiz} {m[1]}" if raiz else None))
 def construir_caption(ids, pre, bpm, ex, inst, idioma, p):
     """Prompt para el motor de música: en inglés, con el género mandando, voz y acento concretos y calidad de estudio."""
     t0 = tags_base(ids[0], str(ids[0]).lower()); gen = t0.split(",")[0].strip(); rap = es_rap(ids); P = []
@@ -422,7 +432,9 @@ def trabajo_crear(j, p):
             fm.progreso = hook
             ex = []
             estilo_vis = _nom or estilo_in
-            if p.get("tono"): ex.append("key of " + p["tono"])
+            _mtxt, _mkey = texto_modo(p)
+            if _mtxt: ex.append("music in " + _mtxt + ", melody and harmony strictly following this scale")
+            elif p.get("tono"): ex.append("key of " + p["tono"])
             if p.get("compas"): ex.append(p["compas"] + " time signature")
             ex += [x for x in (p.get("animo") or []) if x]; ex += [x + " instrument" for x in (p.get("instrumentos") or []) if x]
             if p.get("energia"): ex.append(p["energia"] + " energy")
@@ -430,7 +442,8 @@ def trabajo_crear(j, p):
             JPRE = "advertising jingle, catchy memorable hook, polished professional studio production, bright clear lead vocal, tight arrangement, strong rhythmic groove, major key, radio-ready" if es_jingle else ""
             pet = {"prompt": caption_final(ids_est, JPRE, bpm, ex, inst, idioma, p, letra, _nom), "lyrics": letra_cantada(letra, p, idioma), "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
                    "meta": {"titulo": titulo if n == 1 else f"{titulo} (v{i+1})", "estilo": re.sub(r"[^a-z0-9-]+", "-", estilo_id)[:30] or "libre", "formato": (p.get("formato") if es_jingle else "cancion"), "idioma": idioma, "marca": ""}}
-            if p.get("tono"): pet["key_scale"] = p["tono"]
+            if _mkey: pet["key_scale"] = _mkey
+            elif p.get("tono"): pet["key_scale"] = p["tono"]
             if p.get("compas"): pet["time_signature"] = p["compas"].split("/")[0]
             if bpm: pet["bpm"] = bpm
             tit_v = pet["meta"]["titulo"]
@@ -443,7 +456,7 @@ def trabajo_crear(j, p):
             datos = {"pieza": num, "numero": ico, "licencia": icl, "duracion_seg": dseg, "sha256": sha}
             try: open(ruta[:-4] + "-ficha.txt", "w", encoding="utf8").write(ficha_texto({"titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%d/%m/%Y %H:%M"), "letra": "", **datos}, completa=True))
             except OSError: pass
-            d = lib_leer(); d.insert(0, {"archivo": arch, "titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%Y-%m-%d %H:%M"), "letra": letra, "youtube": None, "familia": _fam, "estilos": ids_est, **datos, **({"tipo": "jingle", "negocio": p.get("negocio")} if es_jingle else {}), "ops": {k: p.get(k) for k in ("tono", "compas", "bpm", "voz", "acento", "animo", "instrumentos", "energia", "tema", "duracion") if p.get(k)}}); lib_guardar(d); hechas.append(arch)
+            d = lib_leer(); d.insert(0, {"archivo": arch, "titulo": tit_v, "estilo": estilo_vis, "idioma": idioma, "creada": time.strftime("%Y-%m-%d %H:%M"), "letra": letra, "youtube": None, "familia": _fam, "estilos": ids_est, **datos, **({"tipo": "jingle", "negocio": p.get("negocio")} if es_jingle else {}), "ops": {k: p.get(k) for k in ("tono", "modo", "compas", "bpm", "voz", "acento", "animo", "instrumentos", "energia", "tema", "duracion") if p.get(k)}}); lib_guardar(d); hechas.append(arch)
         vc = nombre_voz(p.get("voz_clon")) if p.get("voz_clon") else ""
         if vc and hechas and not inst:
             for q, arch_h in enumerate(list(hechas)):
@@ -498,7 +511,7 @@ def trabajo_portada(j, p):
 TITULAR = "Maximiliano Olmos Sánchez · Island Crew Marketing"
 def ficha_texto(e, completa=False):
     dur = mmss(e["duracion_seg"]) if e.get("duracion_seg") else ""; ops = e.get("ops") or {}
-    tec = " · ".join(str(x) for x in [ops.get("tono"), ops.get("compas"), ops.get("bpm") and f"{ops['bpm']} BPM", ops.get("voz"), *(ops.get("animo") or [])] if x)
+    tec = " · ".join(str(x) for x in [ops.get("tono"), ops.get("modo"), ops.get("compas"), ops.get("bpm") and f"{ops['bpm']} BPM", ops.get("voz"), *(ops.get("animo") or [])] if x)
     ei = " · ".join(x for x in [e.get("estilo") and f"Estilo: {e['estilo']}", e.get("idioma") and f"Idioma: {e['idioma']}"] if x)
     L = ["━━━━━━━━━━━━━━━━━━━━", "FICHA DE CREACIÓN · ISLAND CREW MUSIC", "━━━━━━━━━━━━━━━━━━━━", f"Título: {e.get('titulo','')}"]
     if e.get("artista"): L.append(f"Artista: {e['artista']}")
