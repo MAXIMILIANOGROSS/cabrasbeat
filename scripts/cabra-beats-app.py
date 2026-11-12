@@ -241,6 +241,21 @@ def construir_caption(ids, pre, bpm, ex, inst, idioma, p):
     P.append("professional studio production, polished mix and master, rich dynamics, wide stereo image, award-winning quality")
     P.append(f"authentic {gen}" + ("" if gen.lower() in ("pop", "modern pop") else ", NOT generic pop"))
     return ". ".join(x for x in P if x)
+def caption_final(ids, pre, bpm, ex, inst, idioma, p, letra, nombres):
+    """Caption del productor (Gemini) + condiciones fijas de voz, acento, idioma y BPM; si Gemini no está, el método de siempre."""
+    base = construir_caption(ids, pre, bpm, ex, inst, idioma, p)
+    try:
+        g = cl.caption_gemini(nombres, IDIOMA_EN.get(idioma, idioma), p.get("tema"), letra, p.get("voz"), p.get("acento"), bpm, inst, ", ".join(ex))
+        if not g: return base
+        fijo = []
+        if not inst:
+            t0 = tags_base(ids[0], str(ids[0]).lower()); rap = es_rap(ids); fijo.append(voz_caption(ids, p, rap))
+            acc = ACENTO_EN.get(p.get("acento") or ""); fijo.append(f"lead vocals sung in {IDIOMA_EN.get(idioma, idioma)}" + (f" with {acc}" if acc else ""))
+        else: fijo.append("instrumental, no vocals")
+        if bpm: fijo.append(f"{bpm} BPM")
+        gen = tags_base(ids[0], str(ids[0]).lower()).split(",")[0].strip()
+        return (pre + ". " if pre else "") + g + ". " + ". ".join(x for x in fijo if x) + f". authentic {gen}" + ("" if gen.lower() in ("pop", "modern pop") else ", NOT generic pop") + ", professional studio production, award-winning quality"
+    except Exception: return base
 AJUSTES_F = os.path.join(SALIDA, "ajustes-compositor.json"); FUENTES_F = os.path.join(SALIDA, "fuentes-letras.json")
 def ajustes_leer():
     try: return {"poeta": True, **json.load(open(AJUSTES_F, encoding="utf8"))}
@@ -401,7 +416,7 @@ def trabajo_crear(j, p):
             if p.get("energia"): ex.append(p["energia"] + " energy")
             if es_jingle and not bpm: bpm = random.choice([100, 104, 108, 112, 118])
             JPRE = "advertising jingle, catchy memorable hook, polished professional studio production, bright clear lead vocal, tight arrangement, strong rhythmic groove, major key, radio-ready" if es_jingle else ""
-            pet = {"prompt": construir_caption(ids_est, JPRE, bpm, ex, inst, idioma, p), "lyrics": letra, "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
+            pet = {"prompt": caption_final(ids_est, JPRE, bpm, ex, inst, idioma, p, letra, _nom), "lyrics": letra, "vocal_language": idioma, "audio_duration": dur, "thinking": False, "audio_format": "wav", "batch_size": 1, "seed": random.randint(1, 2**31 - 1), "use_random_seed": False,
                    "meta": {"titulo": titulo if n == 1 else f"{titulo} (v{i+1})", "estilo": re.sub(r"[^a-z0-9-]+", "-", estilo_id)[:30] or "libre", "formato": (p.get("formato") if es_jingle else "cancion"), "idioma": idioma, "marca": ""}}
             if p.get("tono"): pet["key_scale"] = p["tono"]
             if p.get("compas"): pet["time_signature"] = p["compas"].split("/")[0]

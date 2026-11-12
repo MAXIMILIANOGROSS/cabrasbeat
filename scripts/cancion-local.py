@@ -7,7 +7,7 @@ Reutiliza el motor que ya existe (scripts/fabrica-musica.py + ACE-Step). Gratis 
   Con tu letra: python3 scripts/cancion-local.py --titulo "Mi canción" --estilo pop --letra-archivo letra.txt
 
 Requisitos: disco T5 EVO conectado (o MUSICA_DIR), ACE-Step instalado (la puerta lo arranca si no está) y, para --letra-ia, Ollama con algún modelo."""
-import random, os, sys, json, time, shutil, subprocess, argparse, importlib.util, random, re, urllib.request as u
+import threading, random, os, sys, json, time, shutil, subprocess, argparse, importlib.util, random, re, urllib.request as u
 
 for _k in ("ISLANDCREW_URL", "CRON_SECRET"): os.environ.pop(_k, None)  # MODO LOCAL: el motor no habla con la web
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -364,24 +364,53 @@ def _gemini(pr, temp=0.95, n=16000):
         except Exception as e:
             err = e; continue
     raise RuntimeError(f"Gemini no respondió: {str(err)[:120]}")
+MAESTRO_LETRA = """Eres una autora/autor de canciones de nivel Grammy: combinas el oficio de un gran cantautor, la mirada de un poeta y el instinto de hit de un productor de éxito. Tu trabajo se juzga como si compitiera por Canción del Año.
+
+PROCESO (hazlo en silencio antes de escribir):
+1. Encuentra la VERDAD EMOCIONAL de la petición: qué siente de verdad quien la canta y por qué importa ahora. Una sola idea central, dicha con precisión.
+2. Elige UNA METÁFORA CENTRAL fresca y concreta (un objeto, oficio, lugar o gesto que "hace" de la emoción) y sostenla de principio a fin, desarrollándola en cada estrofa con una imagen nueva (no repitas la misma imagen). Prohibidas las metáforas gastadas.
+3. Diseña el arco: Estrofa 1 = escena concreta que sitúa (detalle sensorial específico: un objeto, un olor, un gesto, una hora); Pre-estribillo = tensión que sube; Estribillo = la idea central en pocas palabras, memorable, con el título o su idea; Estrofa 2 = la escena avanza o se complica (no repite la 1); Puente = GIRO o revelación que cambia cómo se oye el estribillo; Final = cierre que resuelve.
+4. Estribillo: 2 a 4 líneas, muy cantable, la frase gancho se repite o varía mínimamente; IGUAL cada vez que aparece.
+
+OFICIO:
+- RIMA LIMPIA Y NATURAL en cada estrofa (ABAB, AABB o ABBA; consonante cuando suena bien, asonante si es más natural). Nunca fuerces una palabra solo por rimar: si la rima obliga a decir algo vacío, reescribe la frase. Comprueba verso a verso que las palabras que riman rimen de verdad al pronunciarlas.
+- PROSODIA: versos de 6 a 11 sílabas, acentos naturales sobre las sílabas fuertes de la melodía, frases que se puedan respirar y cantar. Longitudes parecidas dentro de cada estrofa.
+- Muestra, no cuentes: imágenes concretas y sensoriales (objetos, lugares, texturas, olores, gestos, nombres propios de la petición). Cero abstracciones vacías ("destino", "universo", "sueños infinitos"), cero relleno, cero versos que solo expliquen el verso anterior.
+- Cada verso se entiende literalmente y aporta algo nuevo. Evita lugares comunes de la canción comercial; busca la frase que nadie ha escrito pero que todos reconocen como verdad.
+- Respeta al máximo los datos de la petición (nombres, ocasión, lugar, hechos, tono) y úsalos como detalles reales dentro de las imágenes.
+- Voz y registro coherentes de principio a fin (quién habla y a quién).
+
+ANTES DE RESPONDER, REVÍSALA con esta lista y corrige lo que falle: (a) ¿la metáfora central se sostiene sin mezclar imágenes sin relación? (b) ¿riman de verdad todos los pares? (c) ¿el puente cambia el sentido? (d) ¿el estribillo se quedaría pegado? (e) ¿hay algún cliché o verso de relleno? (f) ¿se puede cantar sin tropezar?"""
+def _eval_rimas(l, idioma):
+    if idioma != "es": return 0
+    return sum(1 for et, ls in _estrofas(l) if len(ls) >= 4 and not _bloque_ok(ls))
 def letra_gemini(titulo, estilo, idioma, tema, corta, leng, guia, rap, hechos):
     secc = ("[Verse 1], [Chorus], [Verse 2], [Chorus], [Verse 3], [Outro]" if rap else "[Verse 1], [Chorus], [Verse 2], [Chorus], [Outro]") if corta else "[Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Pre-Chorus], [Chorus], [Bridge], [Chorus], [Outro]"
-    rima = ("RIMA OBLIGATORIA Y LIMPIA: en cada estrofa de 4 versos riman entre sí (esquema ABAB, AABB o ABBA, con rima consonante preferentemente; asonante si es más natural). Comprueba verso por verso que la última palabra de los versos que deben rimar rima DE VERDAD al pronunciarla. " if idioma == "es" else "Rima natural y limpia en cada estrofa. ")
-    pr = (f"Eres un poeta y letrista de primer nivel, con oficio de cantautor. Escribe la letra de una canción ORIGINAL titulada «{titulo}», estilo {estilo}, en {leng}.\n"
-          f"PETICIÓN DEL CLIENTE (respétala: nombres, ocasión, detalles, tono): {tema or 'libre'}.\n" + (hechos or "") +
-          "\nCÓMO DEBE SER:\n- POESÍA DE VERDAD: elige UNA metáfora central original (una cosa que representa otra) y desarróllala a lo largo de toda la canción con coherencia, sin mezclar imágenes sin relación.\n"
-          "- " + rima + "\n- SENTIDO: cada verso se entiende; la canción cuenta algo que avanza: situación → conflicto o emoción → giro en el puente → cierre. Nada de frases vacías ni versos de relleno.\n"
-          "- Imágenes concretas y sensoriales (objetos, lugares, gestos, olores, texturas), no abstracciones. Evita clichés y lo previsible.\n"
-          "- Cantable: versos de 6 a 11 sílabas, ritmo natural del idioma, el estribillo corto (2 a 4 líneas), memorable, con el título o su idea, e IGUAL cada vez que se repite.\n"
-          + ("- RAP: versos de 8 a 12 líneas con rimas internas y encadenadas, cadencia con remates; el estribillo es un hook corto.\n" if rap else "")
-          + (f"- GUÍA DE ESTILO: {guia}.\n" if guia else "") + f"- No uses estas palabras gastadas: {PROHIBIDAS}. Sin nombres de artistas ni marcas.\n"
-          f"Etiquetas de sección entre corchetes en este orden: {secc}. Devuelve SOLO la letra, sin título ni comentarios.")
+    pr = (MAESTRO_LETRA + f"\n\nENCARGO: letra ORIGINAL titulada «{titulo}», estilo {estilo}, en {leng}.\nPETICIÓN DEL CLIENTE: {tema or 'libre'}.\n" + (hechos or "")
+          + ("RAP: versos de 8 a 12 líneas con rimas internas y encadenadas, flow, punchlines y remates; el estribillo es un hook corto cantado.\n" if rap else "")
+          + (f"GUÍA DE ESTILO: {guia}.\n" if guia else "") + f"Palabras gastadas prohibidas: {PROHIBIDAS}. Sin nombres de artistas ni marcas.\n"
+          f"Etiquetas de sección entre corchetes, en este orden: {secc}. Devuelve SOLO la letra, sin título, notas ni comentarios.")
     etiquetas = [x.strip() for x in secc.split(",")]
-    for _i in range(2):
-        l = _solo_letra(_gemini(pr))
-        if "[" in l and len(l) >= 60 and etiquetas[-1].lower() in l.lower(): break
-        print("Poeta · la letra llegó incompleta; la pido otra vez.", flush=True)
-    else: raise RuntimeError("letra incompleta")
+    def una(res, k):
+        for _i in range(2):
+            try: l = _solo_letra(_gemini(pr, 1.0))
+            except Exception as ex: res[k] = None; return
+            if "[" in l and len(l) >= 60 and etiquetas[-1].lower() in l.lower(): res[k] = l; return
+        res[k] = None
+    res = {}; ths = [threading.Thread(target=una, args=(res, k), daemon=True) for k in (0, 1)]
+    [x.start() for x in ths]; [x.join(240) for x in ths]
+    cand = [x for x in (res.get(0), res.get(1)) if x]
+    if not cand: raise RuntimeError("letra incompleta")
+    l = cand[0]
+    if len(cand) == 2:
+        try:
+            print("Poeta · Dos versiones escritas; el jurado elige la mejor…", flush=True)
+            e0, e1 = _eval_rimas(cand[0], idioma), _eval_rimas(cand[1], idioma)
+            ver = _gemini("Eres jurado de los premios Grammy a Canción del Año. Compara estas dos letras de la misma petición («" + (tema or titulo)[:200] + "») y elige la mejor según: poesía y originalidad de la metáfora central (y que se sostenga), rima limpia y natural, sentido claro verso a verso, fuerza del estribillo, giro del puente, imágenes concretas sin clichés y cantabilidad. Responde SOLO con el número 1 o 2.\n\nLETRA 1:\n" + cand[0] + "\n\nLETRA 2:\n" + cand[1], 0.2, 2000)
+            m = re.search(r"[12]", ver); pick = int(m.group()) - 1 if m else 0
+            if idioma == "es" and abs(e0 - e1) >= 2: pick = 0 if e0 < e1 else 1   # si una tiene muchas más estrofas sin rima, gana la otra
+            l = cand[pick]
+        except Exception: pass
     if idioma == "es":
         for ronda in range(2):
             malas = []
@@ -389,9 +418,29 @@ def letra_gemini(titulo, estilo, idioma, tema, corta, leng, guia, rap, hechos):
                 if len(ls) >= 4 and not _bloque_ok(ls) and "\n".join(ls[:4]) not in malas: malas.append("\n".join(ls[:4]))
             if not malas: break
             print(f"Poeta · {len(malas)} estrofa(s) sin rima clara; las reescribo.", flush=True)
-            fix = _solo_letra(_gemini("Esta letra tiene estrofas que NO riman bien al pronunciarlas. Reescribe la letra COMPLETA igual que está (mismas etiquetas, orden, historia y metáfora), cambiando SOLO los versos necesarios para que estas estrofas rimen de verdad (versos pares, o ABAB/AABB), con sentido claro y sin repetir el estribillo distinto:\n\nESTROFAS A ARREGLAR:\n" + "\n---\n".join(malas) + "\n\nLETRA COMPLETA:\n" + l + "\n\nDevuelve SOLO la letra completa.", 0.7))
+            fix = _solo_letra(_gemini("Esta letra tiene estrofas que NO riman bien al pronunciarlas. Reescribe la letra COMPLETA igual que está (mismas etiquetas, orden, historia y metáfora), cambiando SOLO los versos necesarios para que estas estrofas rimen de verdad (ABAB/AABB), con sentido claro, manteniendo el estribillo idéntico en cada repetición:\n\nESTROFAS A ARREGLAR:\n" + "\n---\n".join(malas) + "\n\nLETRA COMPLETA:\n" + l + "\n\nDevuelve SOLO la letra completa.", 0.7))
             if "[" in fix and 0.7 * len(l) <= len(fix) <= 1.4 * len(l): l = fix
     return l
+CAPTION_PRODUCTOR = """Eres un productor musical ganador de varios Grammy (Producer of the Year) y director de arreglos. Escribe el PROMPT DE PRODUCCIÓN para un modelo de generación de música (ACE-Step). Debe sonar a disco de estudio profesional, auténtico del género, nada genérico.
+
+Devuelve UN solo párrafo en INGLÉS, de 60 a 110 palabras, en forma de etiquetas descriptivas separadas por comas, que concrete:
+- subgénero exacto y época/escena de referencia (sin nombrar artistas ni canciones), y el carácter emocional
+- tempo/groove (feel, swing, patrón de batería concreto), tonalidad o modo con color armónico (ej. minor with borrowed chords)
+- instrumentación ESPECÍFICA y real del género (modelos de sonido: nylon guitar, Rhodes, 808 sub-bass, upright bass, timple, brass section, etc.), con el papel de cada uno
+- ARREGLO y dinámica por secciones: intro, verso contenido, pre-estribillo que sube, estribillo grande y abierto con armonías, puente con cambio de textura, final
+- voz: timbre, registro, técnica y actitud de interpretación, dobles y coros
+- mezcla y master: espacio, profundidad, calidez, graves, estéreo, sin sonar lo-fi ni plano
+No incluyas la letra, ni palabras en español, ni títulos, ni explicaciones. Solo el párrafo."""
+def caption_gemini(estilos, idioma, tema, letra, voz, acento, bpm, inst, extra=""):
+    if os.environ.get("CB_POETA_NUBE", "1") == "0" or not _clave_gemini(): return ""
+    pr = (CAPTION_PRODUCTOR + f"\n\nENCARGO: estilo(s): {estilos}. Idioma cantado: {idioma}. Tema: {tema or 'libre'}. Voz pedida: {voz or 'la que mejor encaje'}"
+          + (f", acento {acento}" if acento and acento != "neutro" else "") + (f". BPM aproximado: {bpm}" if bpm else "") + (". INSTRUMENTAL (sin voz)." if inst else "")
+          + (f"\nExtras pedidos por el cliente: {extra}" if extra else "") + ("\nCarácter de la letra (para ajustar la emoción del arreglo):\n" + letra[:700] if letra and not inst else ""))
+    try:
+        c = _gemini(pr, 0.8, 3000).replace("\n", " ").strip().strip('"')
+        c = re.sub(r"\s+", " ", c)
+        return c[:900] if 60 <= len(c) else ""
+    except Exception: return ""
 
 def letra_poetica(titulo, estilo, idioma, tema, corta, idioma_txt=None, guia=None, rap=False, con_actualidad=False):
     """Letra en 3 pasadas: 1) concepto + banco de imágenes, 2) borrador, 3) edición crítica. Opcional: titulares reales como inspiración (sin inventar datos)."""
