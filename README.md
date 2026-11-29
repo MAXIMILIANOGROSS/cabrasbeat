@@ -1,11 +1,130 @@
-<p align="center"><img src="assets/logo.png" alt="Cabras Beat" width="320"></p>
+<div align="center">
 
-# Cabra Beats
+<p>🌐 <a href="README.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol-FFB52E?style=flat-square&labelColor=07132D" alt="Espa%C3%B1ol"></a> <a href="README.en.md"><img src="https://img.shields.io/badge/English-161B22?style=flat-square&labelColor=07132D" alt="English"></a></p>
 
-Software de creación musical de **Island Crew** para negocios y todo tipo de proyectos.
-Obra original de Maximiliano Olmos Sánchez · Island Crew Marketing · Todos los derechos reservados · hola@islandcrew.es
+<img src="assets/cabra-hero.jpg" alt="Cabra Beats" width="100%">
 
-App de escritorio para Mac (ventana nativa Swift + servidor Python local): letras con IA (Ollama), música con ACE-Step, portadas, subida a YouTube y voz clonada (RVC, solo voz propia o con permiso).
+<img src="assets/logo.png" alt="Cabra Beats" width="180">
 
-- Construir el icono: `bash scripts/app-nativa/construir.sh`
-- Los secretos de YouTube (client_secret.json, token.json) viven solo en `~/IslandCrewAI/youtube/` y NO están en este repositorio.
+<a href="#a-que"><img src="assets/ui/nav-es-que.svg" alt="QUÉ ES" height="44"></a> <a href="#a-func"><img src="assets/ui/nav-es-func.svg" alt="FUNCIONES" height="44"></a> <a href="#a-flujo"><img src="assets/ui/nav-es-flujo.svg" alt="FLUJO" height="44"></a> <a href="#a-arq"><img src="assets/ui/nav-es-arq.svg" alt="ARQUITECTURA" height="44"></a> <a href="#a-tec"><img src="assets/ui/nav-es-tec.svg" alt="TECNOLOGÍA" height="44"></a> <a href="#a-lic"><img src="assets/ui/nav-es-lic.svg" alt="LICENCIA" height="44"></a>
+
+<h3>Música original con IA para negocios y cualquier proyecto: canción, portada, videoclip y YouTube, todo en tu Mac.</h3>
+
+<a href="https://github.com/MAXIMILIANOGROSS/island-crew-downloads"><img src="https://img.shields.io/badge/Descargar-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
+
+<img src="assets/ui/ticker-es.svg" alt="status" width="100%">
+<img src="assets/ui/pulse.svg" alt="" width="100%">
+
+</div>
+
+<a id="a-que"></a>
+
+<img src="assets/ui/section-es-1.svg" alt="QUÉ ES" width="100%">
+
+## 🎧 Qué es
+
+**Cabra Beats** es el software de creación musical de **Island Crew** para negocios (restaurantes, bares, cafeterías…) y todo tipo de proyectos. Es una app de escritorio para Mac, con ventana nativa en Swift y servidor Python local, que escribe la letra, crea la música, diseña la portada, monta el videoclip y lo sube a YouTube.
+
+> Funciona en tu Mac y gratis. La voz clonada (RVC) es **solo para tu propia voz o la de personas que te hayan dado permiso**.
+
+<img src="assets/ui/stats-es.svg" alt="stats" width="100%">
+
+<a id="a-func"></a>
+
+<img src="assets/ui/section-es-2.svg" alt="QUÉ HACE" width="100%">
+
+## ⚡ Qué hace
+
+<table>
+<tr><td width="50%"><img src="assets/ui/feature-es-1.svg" width="100%"></td><td width="50%"><img src="assets/ui/feature-es-2.svg" width="100%"></td></tr>
+<tr><td width="50%"><img src="assets/ui/feature-es-3.svg" width="100%"></td><td width="50%"><img src="assets/ui/feature-es-4.svg" width="100%"></td></tr>
+<tr><td width="50%"><img src="assets/ui/feature-es-5.svg" width="100%"></td><td width="50%"><img src="assets/ui/feature-es-6.svg" width="100%"></td></tr>
+</table>
+
+<a id="a-flujo"></a>
+
+<img src="assets/ui/section-es-3.svg" alt="FLUJO" width="100%">
+
+## 🔁 Flujo
+
+<img src="assets/ui/pipeline-es.svg" alt="pipeline" width="100%">
+
+<a id="a-arq"></a>
+
+<img src="assets/ui/section-es-4.svg" alt="ARQUITECTURA" width="100%">
+
+## 🏗️ Arquitectura
+
+La ventana nativa (Swift) abre la interfaz servida por `cabra-beats-app.py` solo en `127.0.0.1` y con un token por sesión. El servidor coordina los motores locales y guarda la biblioteca en el disco de datos.
+
+```mermaid
+flowchart LR
+  W["🪟 Ventana nativa<br>Swift"] --> S["⚙️ cabra-beats-app.py<br>servidor local + token"]
+  S --> LY["✍️ Letras<br>Ollama"]
+  S --> MU["🎵 Música<br>ACE-Step :8001"]
+  S --> VO["🎤 Voz<br>Gemini TTS · RVC"]
+  S --> CO["🖼️ Portada<br>Pillow"]
+  S --> VI["🎬 Videoclip<br>FFmpeg"]
+  S <--> LB[("📚 Biblioteca<br>huellas · fichas")]
+  VI --> YT["📤 YouTube<br>Data API"]
+```
+
+> 🔒 Los secretos de YouTube (`client_secret.json`, `token.json`) viven solo en `~/IslandCrewAI/youtube/` y **no** están en este repositorio. Las subidas salen como **privadas** y con contenido sintético declarado.
+
+<a id="a-tec"></a>
+
+<img src="assets/ui/section-es-5.svg" alt="TECNOLOGÍA" width="100%">
+
+## 🛠️ Tecnología
+
+<p align="center">
+<img src="https://img.shields.io/badge/Python-3-3776AB?style=for-the-badge&labelColor=07132D&logo=python&logoColor=white" alt="Python">
+<img src="https://img.shields.io/badge/Swift-native%20window-F05138?style=for-the-badge&labelColor=07132D&logo=swift&logoColor=white" alt="Swift">
+<img src="https://img.shields.io/badge/ACE-Step-1.5%20%C2%B7%20music-FFB52E?style=for-the-badge&labelColor=07132D" alt="ACE-Step">
+<img src="https://img.shields.io/badge/Ollama-local%20lyrics-00D9FF?style=for-the-badge&labelColor=07132D&logo=ollama&logoColor=white" alt="Ollama">
+<img src="https://img.shields.io/badge/Gemini-TTS%20accents-873DFF?style=for-the-badge&labelColor=07132D&logo=googlegemini&logoColor=white" alt="Gemini">
+<img src="https://img.shields.io/badge/RVC-own%20voice-FF6B47?style=for-the-badge&labelColor=07132D" alt="RVC">
+<img src="https://img.shields.io/badge/FFmpeg-video%20clips-007808?style=for-the-badge&labelColor=07132D&logo=ffmpeg&logoColor=white" alt="FFmpeg">
+<img src="https://img.shields.io/badge/Pillow-covers-00D9FF?style=for-the-badge&labelColor=07132D" alt="Pillow">
+<img src="https://img.shields.io/badge/YouTube-Data%20API%20v3-FF0000?style=for-the-badge&labelColor=07132D&logo=youtube&logoColor=white" alt="YouTube">
+<img src="https://img.shields.io/badge/macOS-Apple%20silicon-000000?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="macOS">
+</p>
+
+<img src="assets/ui/section-es-6.svg" alt="ESTILOS E IDIOMAS" width="100%">
+
+## 🎚️ Estilos e idiomas
+
+Catálogo base (se combinan entre sí):
+
+`Afrobeat` · `Balada pop` · `Electrónica house` · `Flamenco pop` · `Hip hop boom bap` · `Hip hop drill` · `Hip hop melódico` · `Hip hop old school` · `Indie folk` · `Lo-fi hip hop` · `Pop tropical` · `Reggae` · `Reguetón` · `Rock` · `Trap`
+
+Idiomas principales: **español, inglés, italiano y alemán**; acentos de España, Canarias, Argentina y más.
+
+<img src="assets/ui/section-es-7.svg" alt="INSTALAR Y USAR" width="100%">
+
+## 🚀 Instalar y usar
+
+**Descarga gratuita** dentro de la Island Crew Suite para Mac: **[island-crew-downloads](https://github.com/MAXIMILIANOGROSS/island-crew-downloads)**.
+
+Requisitos: Mac con chip Apple, 16 GB de memoria y unos 30 GB libres en un disco APFS para los motores (se descargan de sus webs oficiales).
+
+Desde el código: `bash scripts/app-nativa/construir.sh` construye el icono; `scripts/cabra-beats-lanzar.sh` lo abre y `scripts/cabra-beats-parar.sh` lo detiene.
+
+<a id="a-lic"></a>
+
+<img src="assets/ui/section-es-8.svg" alt="LICENCIA" width="100%">
+
+## 📜 Licencia
+
+Obra original de [Maximiliano Olmos Sánchez](https://www.linkedin.com/in/maximiliano-olmos-sanchez/) creada con Cabra Beats, software de Island Crew Marketing. **Todos los derechos reservados.** Para usar la música o el software, escribe a **hola@islandcrew.es**.
+
+<img src="assets/ui/pulse.svg" alt="" width="100%">
+
+<div align="center">
+
+<img src="assets/cabra-atardecer.jpg" width="240" alt="Cabra Beats">
+
+Creado por **[Maximiliano Olmos Sánchez](https://www.linkedin.com/in/maximiliano-olmos-sanchez/)** para Island Crew Marketing<br>
+**hola@islandcrew.es** · <b>Hecho en Canarias 🌴</b>
+
+</div>
