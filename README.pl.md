@@ -4,8 +4,6 @@
 
 <img src="assets/ui/hero-pl.svg" alt="CABRA BEATS" width="100%">
 
-<img src="assets/video.webp" alt="CABRA BEATS" width="100%">
-
 <h3>Oprogramowanie muzyczne Island Crew: tekst, muzyka, okładka, teledysk i publikacja na YouTube, wszystko na twoim Macu.</h3>
 
 <img src="assets/ui/pulse.svg" alt="" width="100%">
@@ -20,6 +18,9 @@
 - Unikalna okładka dla każdej piosenki
 - Kinowy teledysk z tekstem w rytm
 - Publikacja na YouTube z opisem i kontrolą duplikatów
+
+
+<div align="center"><img src="assets/video.webp" alt="CABRA BEATS" width="100%"></div>
 
 
 ## 🔗 Linki

@@ -4,8 +4,6 @@
 
 <img src="assets/ui/hero-de.svg" alt="CABRA BEATS" width="100%">
 
-<img src="assets/video.webp" alt="CABRA BEATS" width="100%">
-
 <h3>Die Musiksoftware von Island Crew: Text, Musik, Cover, Musikvideo und YouTube-Upload, alles auf deinem Mac.</h3>
 
 <img src="assets/ui/pulse.svg" alt="" width="100%">
@@ -20,6 +18,9 @@
 - Ein einzigartiges Cover für jeden Song
 - Musikvideo in Kinoqualität mit taktgenauem Text
 - YouTube-Upload mit Credits und Duplikatschutz
+
+
+<div align="center"><img src="assets/video.webp" alt="CABRA BEATS" width="100%"></div>
 
 
 ## 🔗 Links

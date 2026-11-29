@@ -4,8 +4,6 @@
 
 <img src="assets/ui/hero-zh.svg" alt="CABRA BEATS" width="100%">
 
-<img src="assets/video.webp" alt="CABRA BEATS" width="100%">
-
 <h3>Island Crew 的音乐软件：歌词、音乐、封面、MV 与 YouTube 上传，全部在你的 Mac 上完成。</h3>
 
 <img src="assets/ui/pulse.svg" alt="" width="100%">
@@ -20,6 +18,9 @@
 - 每首歌都有独一无二的封面
 - 电影级 MV，歌词与节拍同步
 - 带版权信息与查重的 YouTube 上传
+
+
+<div align="center"><img src="assets/video.webp" alt="CABRA BEATS" width="100%"></div>
 
 
 ## 🔗 链接

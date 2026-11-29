@@ -4,8 +4,6 @@
 
 <img src="assets/ui/hero-es.svg" alt="CABRA BEATS" width="100%">
 
-<img src="assets/video.webp" alt="CABRA BEATS" width="100%">
-
 <img src="assets/logo.png" alt="Cabra Beats" width="180">
 
 <a href="#a-que"><img src="assets/ui/nav-es-que.svg" alt="QUÉ ES" height="44"></a> <a href="#a-func"><img src="assets/ui/nav-es-func.svg" alt="FUNCIONES" height="44"></a> <a href="#a-flujo"><img src="assets/ui/nav-es-flujo.svg" alt="FLUJO" height="44"></a> <a href="#a-arq"><img src="assets/ui/nav-es-arq.svg" alt="ARQUITECTURA" height="44"></a> <a href="#a-tec"><img src="assets/ui/nav-es-tec.svg" alt="TECNOLOGÍA" height="44"></a> <a href="#a-lic"><img src="assets/ui/nav-es-lic.svg" alt="LICENCIA" height="44"></a>
@@ -72,6 +70,8 @@ flowchart LR
 ```
 
 > 🔒 Los secretos de YouTube (`client_secret.json`, `token.json`) viven solo en `~/IslandCrewAI/youtube/` y **no** están en este repositorio. Las subidas salen como **privadas** y con contenido sintético declarado.
+
+<div align="center"><img src="assets/video.webp" alt="CABRA BEATS" width="100%"></div>
 
 <a id="a-tec"></a>
 
