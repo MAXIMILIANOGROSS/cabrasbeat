@@ -4,6 +4,8 @@
 
 <img src="assets/ui/hero-en.svg" alt="CABRA BEATS" width="100%">
 
+<img src="assets/video.webp" alt="CABRA BEATS" width="100%">
+
 <img src="assets/logo.png" alt="Cabra Beats" width="180">
 
 <a href="#a-que"><img src="assets/ui/nav-en-que.svg" alt="WHAT IT IS" height="44"></a> <a href="#a-func"><img src="assets/ui/nav-en-func.svg" alt="FEATURES" height="44"></a> <a href="#a-flujo"><img src="assets/ui/nav-en-flujo.svg" alt="WORKFLOW" height="44"></a> <a href="#a-arq"><img src="assets/ui/nav-en-arq.svg" alt="ARCHITECTURE" height="44"></a> <a href="#a-tec"><img src="assets/ui/nav-en-tec.svg" alt="TECH STACK" height="44"></a> <a href="#a-lic"><img src="assets/ui/nav-en-lic.svg" alt="LICENSE" height="44"></a>

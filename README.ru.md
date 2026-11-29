@@ -4,6 +4,8 @@
 
 <img src="assets/ui/hero-ru.svg" alt="CABRA BEATS" width="100%">
 
+<img src="assets/video.webp" alt="CABRA BEATS" width="100%">
+
 <h3>Музыкальная программа Island Crew: текст, музыка, обложка, клип и загрузка на YouTube — всё на твоём Mac.</h3>
 
 <img src="assets/ui/pulse.svg" alt="" width="100%">
