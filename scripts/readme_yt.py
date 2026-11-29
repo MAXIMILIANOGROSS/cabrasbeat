@@ -97,26 +97,5 @@ def _wrap(t, cjk):
 
 
 def hero_pitch(K):
-    import re, html
-    for l, (ph, chips) in PITCH.items():
-        fn = f"hero-{l}.svg"
-        K.hero_banner(fn, PITCH_IMGS, ["CABRA BEATS"], " ", chips, kicker="CABRA BEATS · ISLAND CREW", eq=True)
-        p = f"{K.OUT}/{fn}"; s = open(p, encoding="utf-8").read()
-        s = re.sub(r'<text x="56" y="170" [^>]*font-weight="900".*?</text>', "", s, flags=re.S)      # título grande y glitches
-        s = re.sub(r'<g clip-path="url\(#typing\)">.*?</g>\n<rect x="56" y="\d+" width="10" height="20".*?</rect>', "", s, flags=re.S)
-        s = s.replace('y="268"', 'y="392"').replace('cy="283"', 'cy="407"').replace('y="288"', 'y="412"')   # chips abajo
-        cjk = l == "zh"; n = len(ph); slot = 4.5; dur = n * slot; g = ""
-        for i, t in enumerate(ph):
-            lines = [x.replace("\u00a0", " ") for x in _wrap(t.replace("Cabra Beats", "Cabra\u00a0Beats"), cjk)]; last = i == n - 1
-            fs = (40 if not cjk else 44) if last else (34 if cjk else min(38, int(540 / (max(len(x) for x in lines) * 0.62))))
-            y0 = 175 if len(lines) <= 2 else 150
-            A, B = i * slot / dur, (i + 1) * slot / dur; f = 0.4 / dur
-            if i == 0: kt, vals = [0, f, B - f, B, 1], [0, 1, 1, 0, 0]
-            elif B >= 1: kt, vals = [0, A - 0.0001, A + f, 1 - f, 1], [0, 0, 1, 1, 0]
-            else: kt, vals = [0, A - 0.0001, A + f, B - f, B, 1], [0, 0, 1, 1, 0, 0]
-            fill = "url(#g)" if last else K.INK
-            tx = "".join(f'<text x="56" y="{y0 + j * (fs + 14)}" {K._TF} font-size="{fs}" font-weight="900" fill="{fill}"{" filter=\"url(#glow)\"" if last else ""}>{html.escape(x)}</text>' for j, x in enumerate(lines))
-            g += (f'<g opacity="0"><animate attributeName="opacity" values="{";".join(map(str, vals))}" keyTimes="{";".join(f"{k:.4f}" for k in kt)}" dur="{dur}s" repeatCount="indefinite"/>'
-                  f'<animateTransform attributeName="transform" type="translate" values="0 14;0 0;0 0;0 -8" keyTimes="0;{(A+f):.4f};{(B-f):.4f};1" dur="{dur}s" repeatCount="indefinite"/>{tx}</g>')
-        s = s.replace("</svg>", g + "</svg>")
-        open(p, "w", encoding="utf-8").write(s)
+    import pitch_banner
+    pitch_banner.make(K, K.OUT, PITCH_IMGS, PITCH, "CABRA BEATS · ISLAND CREW")
