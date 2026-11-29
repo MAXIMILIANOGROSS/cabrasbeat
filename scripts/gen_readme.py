@@ -107,7 +107,7 @@ def build(k):
     H(6); a(f"{x['styles']}\n\n" + " · ".join(f"`{e}`" for e in estilos) + f"\n\n{x['langs']}\n")
     H(7); a(f"{x['inst']}\n\n{x['req']}\n\n{x['run']}\n")
     H(8, "a-lic"); a(x["lic"] + "\n")
-    a(f'\n<img src="{U}pulse.svg" alt="" width="100%">\n\n<div align="center">\n\n<img src="assets/cabra-atardecer.jpg" width="240" alt="Cabra Beats">\n\n{x["credit"]}<br>\n**hola@islandcrew.es** · <b>{x["made"]}</b>\n\n</div>\n')
+    a(f'\n<img src="{U}pulse.svg" alt="" width="100%">\n\n<div align="center">\n\n<img src="scripts/cabra-recorte.png" width="200" alt="Cabra Beats">\n\n{x["credit"]}<br>\n**hola@islandcrew.es** · <b>{x["made"]}</b>\n\n</div>\n')
     return "".join(o)
 
 

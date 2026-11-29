@@ -122,7 +122,7 @@ Original work by [Maximiliano Olmos Sánchez](https://www.linkedin.com/in/maximi
 
 <div align="center">
 
-<img src="assets/cabra-atardecer.jpg" width="240" alt="Cabra Beats">
+<img src="scripts/cabra-recorte.png" width="200" alt="Cabra Beats">
 
 Created by **[Maximiliano Olmos Sánchez](https://www.linkedin.com/in/maximiliano-olmos-sanchez/)** for Island Crew Marketing<br>
 **hola@islandcrew.es** · <b>Made in the Canary Islands 🌴</b>

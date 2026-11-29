@@ -122,7 +122,7 @@ Obra original de [Maximiliano Olmos Sánchez](https://www.linkedin.com/in/maximi
 
 <div align="center">
 
-<img src="assets/cabra-atardecer.jpg" width="240" alt="Cabra Beats">
+<img src="scripts/cabra-recorte.png" width="200" alt="Cabra Beats">
 
 Creado por **[Maximiliano Olmos Sánchez](https://www.linkedin.com/in/maximiliano-olmos-sanchez/)** para Island Crew Marketing<br>
 **hola@islandcrew.es** · <b>Hecho en Canarias 🌴</b>
