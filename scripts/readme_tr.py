@@ -1,7 +1,7 @@
 # Traducciones completas del README de Cabra Beats (DE · PT · ZH · PL · RU). Las carga gen_readme.py.
 LI = "https://www.linkedin.com/in/maximiliano-olmos-sanchez/"
 ME = f"[Maximiliano Olmos Sánchez]({LI})"
-DLR = "https://github.com/MAXIMILIANOGROSS/island-crew-downloads"
+DLR = "https://github.com/maximiliano-olmos-developer/island-crew-downloads"
 
 TR = {
 "de": dict(file="README.de.md", dl="Herunterladen", nav=["WAS ES IST", "FUNKTIONEN", "ABLAUF", "ARCHITEKTUR", "TECHNOLOGIE", "LIZENZ"],

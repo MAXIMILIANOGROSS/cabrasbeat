@@ -13,7 +13,7 @@
 
 <h3>为商家和任何项目打造的原创 AI 音乐：歌曲、封面、音乐视频与 YouTube，全部在你的 Mac 上完成。</h3>
 
-<a href="https://github.com/MAXIMILIANOGROSS/island-crew-downloads"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
+<a href="https://github.com/maximiliano-olmos-developer/island-crew-downloads"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
 
 <img src="assets/ui/ticker-zh.svg" alt="status" width="100%">
 <img src="assets/ui/pulse.svg" alt="" width="100%">
@@ -122,7 +122,7 @@ flowchart LR
 
 ## 🚀 安装与运行
 
-在 Mac 版 Island Crew Suite 中 **免费下载**：**[island-crew-downloads](https://github.com/MAXIMILIANOGROSS/island-crew-downloads)**。
+在 Mac 版 Island Crew Suite 中 **免费下载**：**[island-crew-downloads](https://github.com/maximiliano-olmos-developer/island-crew-downloads)**。
 
 要求：搭载 Apple 芯片的 Mac、16 GB 内存，以及 APFS 磁盘上约 30 GB 可用空间用于引擎（从官方网站下载）。
 

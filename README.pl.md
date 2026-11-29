@@ -13,7 +13,7 @@
 
 <h3>Oryginalna muzyka AI dla firm i każdego projektu: piosenka, okładka, teledysk i YouTube, wszystko na twoim Macu.</h3>
 
-<a href="https://github.com/MAXIMILIANOGROSS/island-crew-downloads"><img src="https://img.shields.io/badge/Pobierz-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
+<a href="https://github.com/maximiliano-olmos-developer/island-crew-downloads"><img src="https://img.shields.io/badge/Pobierz-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
 
 <img src="assets/ui/ticker-pl.svg" alt="status" width="100%">
 <img src="assets/ui/pulse.svg" alt="" width="100%">
@@ -122,7 +122,7 @@ Główne języki: **hiszpański, angielski, włoski i niemiecki**; akcenty z His
 
 ## 🚀 Instalacja i uruchomienie
 
-**Darmowe pobieranie** w Island Crew Suite na Maca: **[island-crew-downloads](https://github.com/MAXIMILIANOGROSS/island-crew-downloads)**.
+**Darmowe pobieranie** w Island Crew Suite na Maca: **[island-crew-downloads](https://github.com/maximiliano-olmos-developer/island-crew-downloads)**.
 
 Wymagania: Mac z układem Apple, 16 GB pamięci i około 30 GB wolnego miejsca na dysku APFS na silniki (pobierane z ich oficjalnych stron).
 

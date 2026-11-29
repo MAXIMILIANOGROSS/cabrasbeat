@@ -13,7 +13,7 @@
 
 <h3>Оригинальная ИИ-музыка для бизнеса и любого проекта: песня, обложка, клип и YouTube — всё на твоём Mac.</h3>
 
-<a href="https://github.com/MAXIMILIANOGROSS/island-crew-downloads"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
+<a href="https://github.com/maximiliano-olmos-developer/island-crew-downloads"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
 
 <img src="assets/ui/ticker-ru.svg" alt="status" width="100%">
 <img src="assets/ui/pulse.svg" alt="" width="100%">
@@ -122,7 +122,7 @@ flowchart LR
 
 ## 🚀 Установка и запуск
 
-**Бесплатная загрузка** в составе Island Crew Suite для Mac: **[island-crew-downloads](https://github.com/MAXIMILIANOGROSS/island-crew-downloads)**.
+**Бесплатная загрузка** в составе Island Crew Suite для Mac: **[island-crew-downloads](https://github.com/maximiliano-olmos-developer/island-crew-downloads)**.
 
 Требования: Mac на чипе Apple, 16 ГБ памяти и около 30 ГБ свободного места на диске APFS для движков (скачиваются с их официальных сайтов).
 

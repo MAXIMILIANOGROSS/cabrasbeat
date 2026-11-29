@@ -6,7 +6,7 @@ import readme_kit as K
 LI = "https://www.linkedin.com/in/maximiliano-olmos-sanchez/"
 ME = f"[Maximiliano Olmos Sánchez]({LI})"
 U = "assets/ui/"
-DL = "https://github.com/MAXIMILIANOGROSS/island-crew-downloads"
+DL = "https://github.com/maximiliano-olmos-developer/island-crew-downloads"
 NAVK = ["que", "func", "flujo", "arq", "tec", "lic"]
 ANCH = ["a-que", "a-func", "a-flujo", "a-arq", "a-tec", "a-lic"]
 STACK = [("Python", "3", "3776AB", "python"), ("Swift", "native window", "F05138", "swift"), ("ACE-Step", "1.5 · music", "FFB52E", None),

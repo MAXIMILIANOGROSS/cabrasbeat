@@ -13,7 +13,7 @@
 
 <h3>Originale KI-Musik für Betriebe und jedes Projekt: Song, Cover, Musikvideo und YouTube, alles auf deinem Mac.</h3>
 
-<a href="https://github.com/MAXIMILIANOGROSS/island-crew-downloads"><img src="https://img.shields.io/badge/Herunterladen-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
+<a href="https://github.com/maximiliano-olmos-developer/island-crew-downloads"><img src="https://img.shields.io/badge/Herunterladen-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
 
 <img src="assets/ui/ticker-de.svg" alt="status" width="100%">
 <img src="assets/ui/pulse.svg" alt="" width="100%">
@@ -122,7 +122,7 @@ Hauptsprachen: **Spanisch, Englisch, Italienisch und Deutsch**; Akzente aus Span
 
 ## 🚀 Installieren & starten
 
-**Kostenloser Download** in der Island Crew Suite für Mac: **[island-crew-downloads](https://github.com/MAXIMILIANOGROSS/island-crew-downloads)**.
+**Kostenloser Download** in der Island Crew Suite für Mac: **[island-crew-downloads](https://github.com/maximiliano-olmos-developer/island-crew-downloads)**.
 
 Voraussetzungen: Mac mit Apple-Chip, 16 GB Arbeitsspeicher und rund 30 GB frei auf einer APFS-Platte für die Engines (von ihren offiziellen Seiten geladen).
 
