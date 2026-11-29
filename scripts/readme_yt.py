@@ -98,4 +98,4 @@ def _wrap(t, cjk):
 
 def hero_pitch(K):
     import pitch_banner
-    pitch_banner.make(K, K.OUT, PITCH_IMGS, PITCH, "CABRA BEATS · ISLAND CREW")
+    pitch_banner.make(K, K.OUT, PITCH_IMGS, PITCH, "CABRA BEATS · ISLAND CREW", "music")
