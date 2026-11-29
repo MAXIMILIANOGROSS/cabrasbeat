@@ -77,7 +77,7 @@ R["virtual-office"] = dict(title=["VIRTUAL", "OFFICE"], files={"es": "README.md"
             b=["3D-офис на three.js: изометрия, карта и публичный вид", "CIRO, 3 руководителя, 26 специалистов и 13 агентов YouTube", "Студия маркетинга и видео с контролем качества", "Цикл 24/7 на GitHub Actions", "Всё — только предложения: ничего не выходит без твоего одобрения"]),
  })
 
-R["cabrasbeat"] = dict(title=["CABRA BEATS"], files={"es": "README.md", "en": "README.en.md"}, ui="assets/ui", anim="assets/video.webp", eq=True,
+R["cabrasbeat"] = dict(title=["CABRA BEATS"], files={"es": "README.md", "en": "README.en.md", "de": "README.de.md", "pt": "README.pt.md", "zh": "README.zh.md", "pl": "README.pl.md", "ru": "README.ru.md"}, ui="assets/ui", anim="assets/video.webp", eq=True,
  imgs=["assets/cabra-hero.jpg", "assets/cabra-suite.jpg", "scripts/cabra-beats-icon-1024.png", "assets/cabra-guitarra.png", "assets/cabra-recorte-oscuro.jpg"],
  banner_re=r'<img src="assets/cabra-hero\.jpg"[^>]*>',
  links=[("⬇️ Download (Island Crew Suite)", "https://github.com/MAXIMILIANOGROSS/island-crew-downloads")],

@@ -68,6 +68,9 @@ L = {
  h=["🎧 What it is", "⚡ What it does", "🔁 Workflow", "🏗️ Architecture", "🛠️ Tech stack", "🎚️ Styles & languages", "🚀 Install & run", "📜 License"]),
 }
 
+from readme_tr import TR
+L.update(TR)
+
 
 def svgs():
     K.OUT = "assets/ui"; K.pulse()
@@ -96,7 +99,7 @@ def build(k):
     a('<img src="assets/logo.png" alt="Cabra Beats" width="180">\n\n')
     a(" ".join(f'<a href="#{an}"><img src="{U}nav-{k}-{n}.svg" alt="{lab}" height="44"></a>' for n, an, lab in zip(NAVK, ANCH, x["nav"])) + "\n\n")
     a(f"<h3>{x['tag']}</h3>\n\n")
-    a(f'<a href="{DL}"><img src="{K.badge("Download" if k == "en" else "Descargar", "Island Crew Suite · Mac", "FFB52E", "apple")}" alt="download"></a>\n\n')
+    a(f'<a href="{DL}"><img src="{K.badge(x.get("dl", "Download" if k == "en" else "Descargar"), "Island Crew Suite · Mac", "FFB52E", "apple")}" alt="download"></a>\n\n')
     a(f'<img src="{U}ticker-{k}.svg" alt="status" width="100%">\n<img src="{U}pulse.svg" alt="" width="100%">\n\n</div>\n')
     H(1, "a-que"); a(x["what"] + f"\n\n> {x['note']}\n\n" + f'<img src="{U}stats-{k}.svg" alt="stats" width="100%">\n')
     H(2, "a-func"); a("<table>\n" + "".join(f'<tr><td width="50%"><img src="{U}feature-{k}-{r+1}.svg" width="100%"></td><td width="50%"><img src="{U}feature-{k}-{r+2}.svg" width="100%"></td></tr>\n' for r in (0, 2, 4)) + "</table>\n")
