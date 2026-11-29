@@ -86,6 +86,7 @@ def svgs():
             K.card(f"feature-{k}-{i+1}.svg", ic, ti, K.wrap(tx), [K.SU, K.CY, K.VI, K.CO, K.SU, K.CY][i])
 
 
+import readme_yt as YT
 def build(k):
     x = L[k]; o = []; a = o.append
     estilos = [e.get("nombre", e) if isinstance(e, dict) else e for e in json.load(open("scripts/estilos-web.json", encoding="utf-8"))]
@@ -98,12 +99,13 @@ def build(k):
     a('<img src="assets/cabra-hero.jpg" alt="Cabra Beats" width="100%">\n\n')
     a('<img src="assets/logo.png" alt="Cabra Beats" width="180">\n\n')
     a(" ".join(f'<a href="#{an}"><img src="{U}nav-{k}-{n}.svg" alt="{lab}" height="44"></a>' for n, an, lab in zip(NAVK, ANCH, x["nav"])) + "\n\n")
-    a(f"<h3>{x['tag']}</h3>\n\n")
+    a(f"<h3>{YT.T[k]['tag']}</h3>\n\n")
     a(f'<a href="{DL}"><img src="{K.badge(x.get("dl", "Download" if k == "en" else "Descargar"), "Island Crew Suite · Mac", "FFB52E", "apple")}" alt="download"></a>\n\n')
     a(f'<img src="{U}ticker-{k}.svg" alt="status" width="100%">\n<img src="{U}pulse.svg" alt="" width="100%">\n\n</div>\n')
-    H(1, "a-que"); a(x["what"] + f"\n\n> {x['note']}\n\n" + f'<img src="{U}stats-{k}.svg" alt="stats" width="100%">\n')
+    H(1, "a-que"); a(x["what"] + f"\n\n> {x['note']}\n\n" + f'<img src="{U}stats-{k}.svg" alt="stats" width="100%">\n'); a(YT.yt_block(k))
     H(2, "a-func"); a("<table>\n" + "".join(f'<tr><td width="50%"><img src="{U}feature-{k}-{r+1}.svg" width="100%"></td><td width="50%"><img src="{U}feature-{k}-{r+2}.svg" width="100%"></td></tr>\n' for r in (0, 2, 4)) + "</table>\n")
     H(3, "a-flujo"); a(f'<img src="{U}pipeline-{k}.svg" alt="pipeline" width="100%">\n')
+    a(YT.shots_block(k))
     m = x["mer"]
     H(4, "a-arq"); a(x["arch"] + f'\n\n```mermaid\nflowchart LR\n  W["🪟 {m[0]}"] --> S["⚙️ {m[1]}"]\n  S --> LY["✍️ {m[2]}"]\n  S --> MU["🎵 {m[3]}"]\n  S --> VO["🎤 {m[4]}"]\n  S --> CO["🖼️ {m[5]}"]\n  S --> VI["🎬 {m[6]}"]\n  S <--> LB[("📚 {m[7]}")]\n  VI --> YT["📤 {m[8]}"]\n```\n\n> 🔒 {x["sec_note"]}\n')
     H(5, "a-tec"); a('<p align="center">\n' + "\n".join(f'<img src="{K.badge(n, mm, c, l)}" alt="{n}">' for n, mm, c, l in STACK) + "\n</p>\n")

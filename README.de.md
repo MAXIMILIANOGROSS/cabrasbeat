@@ -11,7 +11,7 @@
 
 <a href="#a-que"><img src="assets/ui/nav-de-que.svg" alt="WAS ES IST" height="44"></a> <a href="#a-func"><img src="assets/ui/nav-de-func.svg" alt="FUNKTIONEN" height="44"></a> <a href="#a-flujo"><img src="assets/ui/nav-de-flujo.svg" alt="ABLAUF" height="44"></a> <a href="#a-arq"><img src="assets/ui/nav-de-arq.svg" alt="ARCHITEKTUR" height="44"></a> <a href="#a-tec"><img src="assets/ui/nav-de-tec.svg" alt="TECHNOLOGIE" height="44"></a> <a href="#a-lic"><img src="assets/ui/nav-de-lic.svg" alt="LIZENZ" height="44"></a>
 
-<h3>Originale KI-Musik für Betriebe und jedes Projekt: Song, Cover, Musikvideo und YouTube, alles auf deinem Mac.</h3>
+<h3>Die Software für deinen inneren Künstler: KI-Songs, Cover, Texte und Musikvideos – und sie lädt sie selbst auf YouTube hoch.</h3>
 
 <a href="https://github.com/maximiliano-olmos-developer/island-crew-downloads"><img src="https://img.shields.io/badge/Herunterladen-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
 
@@ -32,6 +32,29 @@
 
 <img src="assets/ui/stats-de.svg" alt="stats" width="100%">
 
+<a id="a-yt"></a>
+
+## 📺 Auf YouTube: was Cabra Beats selbst veröffentlicht
+
+Alles auf diesem Kanal hat Cabra Beats erstellt: Text, Musik, Stimme, Cover und Musikvideo. Du wählst ein Datum und die App **lädt jeden Song selbstständig auf YouTube hoch**, mit dem Cover als Vorschaubild, dem kompletten Text in der Beschreibung, Stück- und Lizenznummer, und ordnet ihn in seine Playlist ein. Der Kanal hat heute **87 öffentliche Videos in 9 Playlists**.
+
+<div align="center">
+
+<a href="https://www.youtube.com/watch?v=-YFbvg1pZOY"><img src="https://i.ytimg.com/vi/-YFbvg1pZOY/hqdefault.jpg" alt="Gente de Fuerteventura" width="80%"></a><br>
+<sub><b>▶ Letzter automatischer Upload: „Gente de Fuerteventura“</b></sub>
+
+<a href="https://www.youtube.com/@IslandCrewYT"><img src="https://img.shields.io/badge/YouTube-%40IslandCrewYT-FF0000?style=for-the-badge&labelColor=07132D&logo=youtube&logoColor=white" alt="Kanal @IslandCrewYT öffnen"></a>
+
+</div>
+
+<table>
+<tr><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=nVbYxRxvBDk"><img src="https://i.ytimg.com/vi/nVbYxRxvBDk/hqdefault.jpg" alt="Volver a El Hierro" width="100%"></a><br><sub><b>▶ Volver a El Hierro</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=VYybiQ7dBYI"><img src="https://i.ytimg.com/vi/VYybiQ7dBYI/hqdefault.jpg" alt="Luna y marea" width="100%"></a><br><sub><b>▶ Luna y marea</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=K3L9EkbxjmA"><img src="https://i.ytimg.com/vi/K3L9EkbxjmA/hqdefault.jpg" alt="Sabor de El Hierro" width="100%"></a><br><sub><b>▶ Sabor de El Hierro</b></sub></td></tr>
+<tr><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=j4GIBbGFNE0"><img src="https://i.ytimg.com/vi/j4GIBbGFNE0/hqdefault.jpg" alt="Soy del Barrio" width="100%"></a><br><sub><b>▶ Soy del Barrio</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=d7fDfoFC7-s"><img src="https://i.ytimg.com/vi/d7fDfoFC7-s/hqdefault.jpg" alt="Ole en Casa Cecilia" width="100%"></a><br><sub><b>▶ Ole en Casa Cecilia</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=JVkEtxGS6M4"><img src="https://i.ytimg.com/vi/JVkEtxGS6M4/hqdefault.jpg" alt="Mantra Om Mani Padme Hum" width="100%"></a><br><sub><b>▶ Mantra Om Mani Padme Hum</b></sub></td></tr>
+<tr><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=L1osOHr54aQ"><img src="https://i.ytimg.com/vi/L1osOHr54aQ/hqdefault.jpg" alt="El Mar Susurra Un Secreto" width="100%"></a><br><sub><b>▶ El Mar Susurra Un Secreto</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=bHhmxOLyrcU"><img src="https://i.ytimg.com/vi/bHhmxOLyrcU/hqdefault.jpg" alt="Volver a la orilla" width="100%"></a><br><sub><b>▶ Volver a la orilla</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=lfD-4IXTlXQ"><img src="https://i.ytimg.com/vi/lfD-4IXTlXQ/hqdefault.jpg" alt="El Hielo Negro del Malecón" width="100%"></a><br><sub><b>▶ El Hielo Negro del Malecón</b></sub></td></tr>
+</table>
+
+**Playlists:** [ISLAND CREW SONGS](https://www.youtube.com/playlist?list=PLVWvqRA5gygY) · [Island Beats](https://www.youtube.com/playlist?list=PLc7qHDXmEj7U) · [FUERTEVENTURA](https://www.youtube.com/playlist?list=PLJkBMDd8rJUg) · [EL HIERRO](https://www.youtube.com/playlist?list=PLbOmwOesG3l8) · [CANCIONES PARA RESTAURANTES](https://www.youtube.com/playlist?list=PLAMHZj7bUd98) · [Jingles](https://www.youtube.com/playlist?list=PLH8B_hu0LwM8) · [RELAX INSTRUMENTALES](https://www.youtube.com/playlist?list=PLYIAYvSUijf0) · [MANTRAS MAGICOS](https://www.youtube.com/playlist?list=PLA1Hb0GV8i2s) · [AUDIOLIBROS](https://www.youtube.com/playlist?list=PLWA5uvBukVtc)
+
 <a id="a-func"></a>
 
 <img src="assets/ui/section-de-2.svg" alt="WAS ES KANN" width="100%">
@@ -51,6 +74,16 @@
 ## 🔁 Ablauf
 
 <img src="assets/ui/pipeline-de.svg" alt="pipeline" width="100%">
+
+<a id="a-capturas"></a>
+
+## 📸 Screenshots der App
+
+<table>
+<tr><td width="50%"><img src="assets/screens/estudio.jpg" alt="Song-Studio: ein Knopf füllt alles zufällig mit KI aus" width="100%"><br><sub><b>Song-Studio: ein Knopf füllt alles zufällig mit KI aus</b></sub></td><td width="50%"><img src="assets/screens/musica.jpg" alt="Musik: Tonart, Tempo, Energie, Stimmung und Instrumente" width="100%"><br><sub><b>Musik: Tonart, Tempo, Energie, Stimmung und Instrumente</b></sub></td></tr>
+<tr><td width="50%"><img src="assets/screens/voz.jpg" alt="Stimme: Typ, Akzent, eigene geklonte Stimme oder Gemini-Stimme" width="100%"><br><sub><b>Stimme: Typ, Akzent, eigene geklonte Stimme oder Gemini-Stimme</b></sub></td><td width="50%"><img src="assets/screens/biblioteca.jpg" alt="Bibliothek: anhören, YouTube-Upload planen und Speicher freigeben" width="100%"><br><sub><b>Bibliothek: anhören, YouTube-Upload planen und Speicher freigeben</b></sub></td></tr>
+<tr><td width="50%"><img src="assets/screens/videoclip.jpg" alt="Kino-Musikvideo: jeder Song mit eigenem visuellen Universum" width="100%"><br><sub><b>Kino-Musikvideo: jeder Song mit eigenem visuellen Universum</b></sub></td><td width="50%"><img src="assets/screens/portada.jpg" alt="Cover und Künstler: einzigartiges Cover für alle Plattformen" width="100%"><br><sub><b>Cover und Künstler: einzigartiges Cover für alle Plattformen</b></sub></td></tr>
+</table>
 
 <a id="a-arq"></a>
 

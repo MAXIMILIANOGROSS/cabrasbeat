@@ -11,7 +11,7 @@
 
 <a href="#a-que"><img src="assets/ui/nav-zh-que.svg" alt="简介" height="44"></a> <a href="#a-func"><img src="assets/ui/nav-zh-func.svg" alt="功能" height="44"></a> <a href="#a-flujo"><img src="assets/ui/nav-zh-flujo.svg" alt="流程" height="44"></a> <a href="#a-arq"><img src="assets/ui/nav-zh-arq.svg" alt="架构" height="44"></a> <a href="#a-tec"><img src="assets/ui/nav-zh-tec.svg" alt="技术栈" height="44"></a> <a href="#a-lic"><img src="assets/ui/nav-zh-lic.svg" alt="许可" height="44"></a>
 
-<h3>为商家和任何项目打造的原创 AI 音乐：歌曲、封面、音乐视频与 YouTube，全部在你的 Mac 上完成。</h3>
+<h3>打造你内心艺术家的软件：用 AI 创作歌曲、封面、歌词和音乐视频，并自动上传到 YouTube。</h3>
 
 <a href="https://github.com/maximiliano-olmos-developer/island-crew-downloads"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Island%20Crew%20Suite%20%C2%B7%20Mac-FFB52E?style=for-the-badge&labelColor=07132D&logo=apple&logoColor=white" alt="download"></a>
 
@@ -32,6 +32,29 @@
 
 <img src="assets/ui/stats-zh.svg" alt="stats" width="100%">
 
+<a id="a-yt"></a>
+
+## 📺 YouTube 上：Cabra Beats 自动发布的作品
+
+这个频道上的一切都由 Cabra Beats 创作：歌词、音乐、人声、封面和音乐视频。你只需选好日期，应用就会**自动把每首歌上传到 YouTube**，用封面作缩略图，在描述中附上完整歌词、作品编号和授权编号，并归入对应的播放列表。目前频道共有 **9 个播放列表中的 87 个公开视频**。
+
+<div align="center">
+
+<a href="https://www.youtube.com/watch?v=-YFbvg1pZOY"><img src="https://i.ytimg.com/vi/-YFbvg1pZOY/hqdefault.jpg" alt="Gente de Fuerteventura" width="80%"></a><br>
+<sub><b>▶ 最新一次自动上传：《Gente de Fuerteventura》</b></sub>
+
+<a href="https://www.youtube.com/@IslandCrewYT"><img src="https://img.shields.io/badge/YouTube-%40IslandCrewYT-FF0000?style=for-the-badge&labelColor=07132D&logo=youtube&logoColor=white" alt="打开 @IslandCrewYT 频道"></a>
+
+</div>
+
+<table>
+<tr><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=nVbYxRxvBDk"><img src="https://i.ytimg.com/vi/nVbYxRxvBDk/hqdefault.jpg" alt="Volver a El Hierro" width="100%"></a><br><sub><b>▶ Volver a El Hierro</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=VYybiQ7dBYI"><img src="https://i.ytimg.com/vi/VYybiQ7dBYI/hqdefault.jpg" alt="Luna y marea" width="100%"></a><br><sub><b>▶ Luna y marea</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=K3L9EkbxjmA"><img src="https://i.ytimg.com/vi/K3L9EkbxjmA/hqdefault.jpg" alt="Sabor de El Hierro" width="100%"></a><br><sub><b>▶ Sabor de El Hierro</b></sub></td></tr>
+<tr><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=j4GIBbGFNE0"><img src="https://i.ytimg.com/vi/j4GIBbGFNE0/hqdefault.jpg" alt="Soy del Barrio" width="100%"></a><br><sub><b>▶ Soy del Barrio</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=d7fDfoFC7-s"><img src="https://i.ytimg.com/vi/d7fDfoFC7-s/hqdefault.jpg" alt="Ole en Casa Cecilia" width="100%"></a><br><sub><b>▶ Ole en Casa Cecilia</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=JVkEtxGS6M4"><img src="https://i.ytimg.com/vi/JVkEtxGS6M4/hqdefault.jpg" alt="Mantra Om Mani Padme Hum" width="100%"></a><br><sub><b>▶ Mantra Om Mani Padme Hum</b></sub></td></tr>
+<tr><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=L1osOHr54aQ"><img src="https://i.ytimg.com/vi/L1osOHr54aQ/hqdefault.jpg" alt="El Mar Susurra Un Secreto" width="100%"></a><br><sub><b>▶ El Mar Susurra Un Secreto</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=bHhmxOLyrcU"><img src="https://i.ytimg.com/vi/bHhmxOLyrcU/hqdefault.jpg" alt="Volver a la orilla" width="100%"></a><br><sub><b>▶ Volver a la orilla</b></sub></td><td width="33%" align="center"><a href="https://www.youtube.com/watch?v=lfD-4IXTlXQ"><img src="https://i.ytimg.com/vi/lfD-4IXTlXQ/hqdefault.jpg" alt="El Hielo Negro del Malecón" width="100%"></a><br><sub><b>▶ El Hielo Negro del Malecón</b></sub></td></tr>
+</table>
+
+**播放列表:** [ISLAND CREW SONGS](https://www.youtube.com/playlist?list=PLVWvqRA5gygY) · [Island Beats](https://www.youtube.com/playlist?list=PLc7qHDXmEj7U) · [FUERTEVENTURA](https://www.youtube.com/playlist?list=PLJkBMDd8rJUg) · [EL HIERRO](https://www.youtube.com/playlist?list=PLbOmwOesG3l8) · [CANCIONES PARA RESTAURANTES](https://www.youtube.com/playlist?list=PLAMHZj7bUd98) · [Jingles](https://www.youtube.com/playlist?list=PLH8B_hu0LwM8) · [RELAX INSTRUMENTALES](https://www.youtube.com/playlist?list=PLYIAYvSUijf0) · [MANTRAS MAGICOS](https://www.youtube.com/playlist?list=PLA1Hb0GV8i2s) · [AUDIOLIBROS](https://www.youtube.com/playlist?list=PLWA5uvBukVtc)
+
 <a id="a-func"></a>
 
 <img src="assets/ui/section-zh-2.svg" alt="功能" width="100%">
@@ -51,6 +74,16 @@
 ## 🔁 流程
 
 <img src="assets/ui/pipeline-zh.svg" alt="pipeline" width="100%">
+
+<a id="a-capturas"></a>
+
+## 📸 应用截图
+
+<table>
+<tr><td width="50%"><img src="assets/screens/estudio.jpg" alt="歌曲工作室：一个按钮用 AI 随机填好所有内容" width="100%"><br><sub><b>歌曲工作室：一个按钮用 AI 随机填好所有内容</b></sub></td><td width="50%"><img src="assets/screens/musica.jpg" alt="音乐：调式、速度、能量、情绪和乐器" width="100%"><br><sub><b>音乐：调式、速度、能量、情绪和乐器</b></sub></td></tr>
+<tr><td width="50%"><img src="assets/screens/voz.jpg" alt="人声：类型、口音、你自己的克隆声音或 Gemini 声音" width="100%"><br><sub><b>人声：类型、口音、你自己的克隆声音或 Gemini 声音</b></sub></td><td width="50%"><img src="assets/screens/biblioteca.jpg" alt="曲库：试听、预约上传 YouTube 并释放空间" width="100%"><br><sub><b>曲库：试听、预约上传 YouTube 并释放空间</b></sub></td></tr>
+<tr><td width="50%"><img src="assets/screens/videoclip.jpg" alt="电影感音乐视频：每首歌都有自己的视觉世界" width="100%"><br><sub><b>电影感音乐视频：每首歌都有自己的视觉世界</b></sub></td><td width="50%"><img src="assets/screens/portada.jpg" alt="封面与艺术家：适用于所有平台的独特封面" width="100%"><br><sub><b>封面与艺术家：适用于所有平台的独特封面</b></sub></td></tr>
+</table>
 
 <a id="a-arq"></a>
 
