@@ -47,6 +47,8 @@ def run(key):
     for l, _ in LANGS:
         t = cfg["t"][l]
         K.hero_banner(f"hero-{l}.svg", cfg["imgs"], cfg["title"], t["s"], t["c"], kicker=t["k"], eq=cfg.get("eq", False), mascot=cfg.get("mascot"))
+    if key == "cabrasbeat":
+        import readme_yt; readme_yt.hero_pitch(K)
     for l, f in cfg["files"].items():
         s = open(f, encoding="utf-8").read()
         bar = lang_bar(l, files)
