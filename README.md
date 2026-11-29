@@ -73,6 +73,19 @@ flowchart LR
 
 <div align="center"><img src="assets/video.webp" alt="CABRA BEATS" width="100%"></div>
 
+<!-- crew:inicio -->
+
+## 🐐 La Crew
+
+<p align="center"><i>Las cabras de Island Crew, en la barra</i></p>
+
+<table>
+<tr><td width="33%" align="center"><img src="assets/crew/cabra-curriculums.jpg" alt="Revisando currículums" width="100%"><br><sub><b>Revisando currículums</b></sub></td><td width="33%" align="center"><img src="assets/crew/cabra-presenta.jpg" alt="Te presenta Island Crew" width="100%"><br><sub><b>Te presenta Island Crew</b></sub></td><td width="33%" align="center"><img src="assets/crew/cabra-encargada.jpg" alt="La encargada del local" width="100%"><br><sub><b>La encargada del local</b></sub></td></tr>
+</table>
+
+<!-- crew:fin -->
+
+
 <a id="a-tec"></a>
 
 <img src="assets/ui/section-es-5.svg" alt="TECNOLOGÍA" width="100%">
